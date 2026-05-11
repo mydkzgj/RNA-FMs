@@ -11,7 +11,7 @@ from pathlib import Path
 
 import torch
 
-import fm
+import rnafm
 
 
 def _has_regression_weights(model_name):
@@ -84,7 +84,7 @@ def has_emb_layer_norm_before(model_state):
 
 
 def _load_model_and_alphabet_core_v1(model_data, theme="protein"):
-    alphabet = fm.Alphabet.from_architecture(model_data["args"].arch, theme)
+    alphabet = rnafm.Alphabet.from_architecture(model_data["args"].arch, theme)
 
     if model_data["args"].arch == "roberta_large":
         # upgrade state dict
@@ -97,7 +97,7 @@ def _load_model_and_alphabet_core_v1(model_data, theme="protein"):
         model_state = {prs1(prs2(arg[0])): arg[1] for arg in model_data["model"].items()}
         model_state["embed_tokens.weight"][alphabet.mask_idx].zero_()  # For token drop
         model_args["emb_layer_norm_before"] = has_emb_layer_norm_before(model_state)
-        model_type = fm.BioBertModel   #ProteinBertModel
+        model_type = rnafm.BioBertModel   #ProteinBertModel
 
     else:
         raise ValueError("Unknown architecture selected")
@@ -154,7 +154,8 @@ def load_model_and_alphabet_core(model_name, model_data, regression_data=None, t
 
 def load_fm_model_and_alphabet_hub(model_name, theme="rna"):
     if model_name == "rna_fm_t12":
-        url = f"https://proj.cse.cuhk.edu.hk/rnafm/api/download?filename=RNA-FM_pretrained.pth"
+        #url = f"https://proj.cse.cuhk.edu.hk/rnafm/api/download?filename=RNA-FM_pretrained.pth"
+        url = f"https://huggingface.co/cuhkaih/rnafm/resolve/main/RNA-FM_pretrained.pth"
         model_data = load_hub_workaround(url, download_name="RNA-FM_pretrained.pth")
         #url = f"https://proj.cse.cuhk.edu.hk/rnafm/api/download?filename=RNA-FM_SS-ResNet.pth"
         #model_data = load_hub_workaround(url, download_name="RNA-FM_SS-ResNet.pth")

@@ -30,7 +30,8 @@ def build_rnafm_resnet(type="ss", model_location=None):
             pairwise_predictor_name="pc-resnet_1_sym_first:r-ss",
             backbone_frozen=1
         )
-        url = f"https://proj.cse.cuhk.edu.hk/rnafm/api/download?filename=RNA-FM-ResNet_PDB-All.pth"
+        #url = f"https://proj.cse.cuhk.edu.hk/rnafm/api/download?filename=RNA-FM-ResNet_PDB-All.pth"
+        url = f"https://huggingface.co/cuhkaih/rnafm/resolve/main/SS/RNA-FM-ResNet_PDB-All.pth"
     else:
         raise Exception("Unknown Model Type!")
 
