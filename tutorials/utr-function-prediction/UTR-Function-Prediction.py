@@ -15,7 +15,7 @@ from sklearn import preprocessing
 import string
 from typing import Sequence, Tuple, List, Union
 from tqdm import tqdm
-import fm
+import rnafm
 import torch
 from torch import nn
 from torch import optim
@@ -215,7 +215,7 @@ os.environ['CUDA_VISIBLE_DEVICES'] = sys.argv[2] #"1"
 #backbone, alphabet = fm.pretrained.esm1b_rna_t12("../../redevelop/pretrained/RNA-FM_pretrained.pth")
 #backbone, alphabet = fm.pretrained.esm1b_rna_t12("/home/chenjiayang/.cache/torch/hub/checkpoints/RNA-FM_pretrained.pth")
 #backbone, alphabet = fm.pretrained.esm1b_rna_t12("/mnt/nas/user/chenjiayang/RNA-FM-github-final-model/RNA-FM_pretrained.pth")
-backbone, alphabet = fm.pretrained.rna_fm_t12()
+backbone, alphabet = rnafm.pretrained.rna_fm_t12()
 backbone.to(device)
 print("create RNA-FM_backbone sucessfully")
 print(backbone)

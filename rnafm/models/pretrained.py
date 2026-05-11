@@ -11,11 +11,8 @@ from pathlib import Path
 
 import torch
 
-import rnafm.backbones as esm
-from .zoo.esm2 import ESM2
-from .zoo.msa_transformer import MSATransformer
-from .zoo.biofm import BioFM
-
+from rnafm.data import Alphabet
+from .backbones.zoo import ProteinBertModel, ESM2, BioFM, MSATransformer
 
 def _has_regression_weights(model_name):
     """Return whether we expect / require regression weights;
@@ -97,9 +94,8 @@ def has_emb_layer_norm_before(model_state):
 
 def _load_model_and_alphabet_core_v1(model_data, theme="protein"):
     #import esm  # since esm.inverse_folding is imported below, you actually have to re-import esm here
-    import rnafm.backbones as esm
 
-    alphabet = esm.Alphabet.from_architecture(model_data["args"].arch, theme)
+    alphabet = Alphabet.from_architecture(model_data["args"].arch, theme)
 
     if model_data["args"].arch == "roberta_large":
         # upgrade state dict
@@ -112,7 +108,7 @@ def _load_model_and_alphabet_core_v1(model_data, theme="protein"):
         model_state = {prs1(prs2(arg[0])): arg[1] for arg in model_data["model"].items()}
         model_state["embed_tokens.weight"][alphabet.mask_idx].zero_()  # For token drop
         model_args["emb_layer_norm_before"] = has_emb_layer_norm_before(model_state)
-        model_type = esm.ProteinBertModel
+        model_type = ProteinBertModel
 
     elif model_data["args"].arch == "protein_bert_base":
 
@@ -121,7 +117,7 @@ def _load_model_and_alphabet_core_v1(model_data, theme="protein"):
         prs = lambda s: "".join(s.split("decoder.")[1:] if "decoder" in s else s)
         model_args = {pra(arg[0]): arg[1] for arg in vars(model_data["args"]).items()}
         model_state = {prs(arg[0]): arg[1] for arg in model_data["model"].items()}
-        model_type = esm.ProteinBertModel
+        model_type = ProteinBertModel
     elif model_data["args"].arch == "msa_transformer" or "msa" in model_data["args"].arch:
 
         # upgrade state dict
@@ -137,32 +133,7 @@ def _load_model_and_alphabet_core_v1(model_data, theme="protein"):
             emb_dim = model_state["msa_position_embedding"].size(-1)
             model_args["embed_positions_msa_dim"] = emb_dim  # initial release, bug: emb_dim==1
 
-        model_type = esm.MSATransformer
-
-    elif "invariant_gvp" in model_data["args"].arch:
-        import esm.inverse_folding
-
-        model_type = esm.inverse_folding.gvp_transformer.GVPTransformerModel
-        model_args = vars(model_data["args"])  # convert Namespace -> dict
-
-        def update_name(s):
-            # Map the module names in checkpoints trained with internal code to
-            # the updated module names in open source code
-            s = s.replace("W_v", "embed_graph.embed_node")
-            s = s.replace("W_e", "embed_graph.embed_edge")
-            s = s.replace("embed_scores.0", "embed_confidence")
-            s = s.replace("embed_score.", "embed_graph.embed_confidence.")
-            s = s.replace("seq_logits_projection.", "")
-            s = s.replace("embed_ingraham_features", "embed_dihedrals")
-            s = s.replace("embed_gvp_in_local_frame.0", "embed_gvp_output")
-            s = s.replace("embed_features_in_local_frame.0", "embed_gvp_input_features")
-            return s
-
-        model_state = {
-            update_name(sname): svalue
-            for sname, svalue in model_data["model"].items()
-            if "version" not in sname
-        }
+        model_type = MSATransformer
 
     model = model_type(
         Namespace(**model_args),
@@ -183,7 +154,7 @@ def _load_model_and_alphabet_core_v2(model_data):
     cfg = model_data["cfg"]["model"]
     state_dict = model_data["model"]
     state_dict = upgrade_state_dict(state_dict)
-    alphabet = esm.data.Alphabet.from_architecture("ESM-1b")
+    alphabet = Alphabet.from_architecture("ESM-1b")
     model = ESM2(
         num_layers=cfg.encoder_layers,
         embed_dim=cfg.encoder_embed_dim,
@@ -214,14 +185,13 @@ def _load_model_and_alphabet_core_biofm(model_data, model_name):
     token_dropout = args.token_dropout
     # cnn_head_dim = args.kmer_embed_base_dim
 
-    import redevelop.model.backbone.biolm.esm as esm
     if "esm2" in model_name:
-        alphabet = esm.Alphabet.from_architecture("BioLM-Seq", args.theme)  # "BioLM-Seq" replace "ESM-1b"   "protein", "rna", "rna-3mer"
+        alphabet = Alphabet.from_architecture("BioLM-Seq", args.theme)  # "BioLM-Seq" replace "ESM-1b"   "protein", "rna", "rna-3mer"
         encoder = ESM2(num_layers=num_layers, embed_dim=embed_dim, attention_heads=attention_heads,
                        alphabet=alphabet, token_dropout=token_dropout)
     elif "esm-msa" in model_name:
-        #alphabet = esm.Alphabet.from_architecture("MSA Transformer", args.theme)  # for shared model; old version
-        alphabet = esm.Alphabet.from_architecture("BioLM-MSA", args.theme)  # "BioLM-Seq" replace "ESM-1b"   "protein", "rna", "rna-3mer"   "MSA Transformer"
+        #alphabet = Alphabet.from_architecture("MSA Transformer", args.theme)  # for shared model; old version
+        alphabet = Alphabet.from_architecture("BioLM-MSA", args.theme)  # "BioLM-Seq" replace "ESM-1b"   "protein", "rna", "rna-3mer"   "MSA Transformer"
 
         encoder = MSATransformer(args, alphabet)
 
@@ -251,18 +221,17 @@ def _load_model_and_alphabet_core_biofm_utr(model_data, model_name):
     token_dropout = args.token_dropout
     # cnn_head_dim = args.kmer_embed_base_dim
 
-    import redevelop.model.backbone.biolm.esm as esm
     if "esm2" in model_name:
-        alphabet = esm.Alphabet.from_architecture("BioLM-Seq", args.theme)  # "BioLM-Seq" replace "ESM-1b"   "protein", "rna", "rna-3mer"
+        alphabet = Alphabet.from_architecture("BioLM-Seq", args.theme)  # "BioLM-Seq" replace "ESM-1b"   "protein", "rna", "rna-3mer"
         encoder = ESM2(num_layers=num_layers, embed_dim=embed_dim, attention_heads=attention_heads,
                        alphabet=alphabet, token_dropout=token_dropout)
     elif "esm-msa" in model_name:
-        #alphabet = esm.Alphabet.from_architecture("MSA Transformer", args.theme)  # for shared model; old version
-        alphabet = esm.Alphabet.from_architecture("BioLM-MSA", args.theme)  # "BioLM-Seq" replace "ESM-1b"   "protein", "rna", "rna-3mer"   "MSA Transformer"
+        #alphabet = Alphabet.from_architecture("MSA Transformer", args.theme)  # for shared model; old version
+        alphabet = Alphabet.from_architecture("BioLM-MSA", args.theme)  # "BioLM-Seq" replace "ESM-1b"   "protein", "rna", "rna-3mer"   "MSA Transformer"
 
         encoder = MSATransformer(args, alphabet)
     elif model_name == "rna-fm-utr":
-        alphabet = esm.Alphabet.from_architecture("ESM-1b", args.theme)  # "BioLM-Seq" replace "ESM-1b"   "protein", "rna", "rna-3mer"
+        alphabet = Alphabet.from_architecture("ESM-1b", args.theme)  # "BioLM-Seq" replace "ESM-1b"   "protein", "rna", "rna-3mer"
         encoder = ESM2(num_layers=num_layers, embed_dim=embed_dim, attention_heads=attention_heads,
                        alphabet=alphabet, token_dropout=token_dropout, ffn_embed_dim=args.ffn_embed_dim)
 
@@ -367,7 +336,7 @@ def esm1b_t33_650M_UR50S():
 def esm_msa1_t12_100M_UR50S():
     warnings.warn(
         "This model had a minor bug in the positional embeddings, "
-        "please use ESM-MSA-1b: esm.pretrained.esm_msa1b_t12_100M_UR50S()",
+        "please use ESM-MSA-1b: rnafm.models.pretrained.esm_msa1b_t12_100M_UR50S()",
     )
     return load_model_and_alphabet_hub("esm_msa1_t12_100M_UR50S")
 
@@ -490,160 +459,6 @@ def esm2_t48_15B_UR50D():
     """
     return load_model_and_alphabet_hub("esm2_t48_15B_UR50D")
 
-
-def esmfold_v0():
-    """
-    ESMFold v0 model with 3B ESM-2, 48 folding blocks.
-    This version was used for the paper (Lin et al, 2022). It was trained 
-    on all PDB chains until 2020-05, to ensure temporal holdout with CASP14
-    and the CAMEO validation and test set reported there.
-    """
-    import esm.esmfold.v1.pretrained
-    return esm.esmfold.v1.pretrained.esmfold_v0()
-
-
-def esmfold_v1():
-    """
-    ESMFold v1 model using 3B ESM-2, 48 folding blocks.
-    ESMFold provides fast high accuracy atomic level structure prediction
-    directly from the individual sequence of a protein. ESMFold uses the ESM2
-    protein language model to extract meaningful representations from the
-    protein sequence.
-    """
-    import esm.esmfold.v1.pretrained
-    return esm.esmfold.v1.pretrained.esmfold_v1()
-
-def esmfold_structure_module_only_8M():
-    """
-    ESMFold baseline model using 8M ESM-2, 0 folding blocks.
-    ESM-2 here is trained out to 500K updates.
-    This is a model designed to test the capabilities of the language model
-    when ablated for number of parameters in the language model.
-    See table S1 in (Lin et al, 2022).
-    """
-    import esm.esmfold.v1.pretrained
-    return esm.esmfold.v1.pretrained.esmfold_structure_module_only_8M()
-
-
-def esmfold_structure_module_only_8M_270K():
-    """
-    ESMFold baseline model using 8M ESM-2, 0 folding blocks.
-    ESM-2 here is trained out to 270K updates.
-    This is a model designed to test the capabilities of the language model
-    when ablated for number of parameters in the language model.
-    See table S1 in (Lin et al, 2022).
-    """
-    import esm.esmfold.v1.pretrained
-    return esm.esmfold.v1.pretrained.esmfold_structure_module_only_8M_270K()
-
-
-def esmfold_structure_module_only_35M():
-    """
-    ESMFold baseline model using 35M ESM-2, 0 folding blocks.
-    ESM-2 here is trained out to 500K updates.
-    This is a model designed to test the capabilities of the language model
-    when ablated for number of parameters in the language model.
-    See table S1 in (Lin et al, 2022).
-    """
-    import esm.esmfold.v1.pretrained
-    return esm.esmfold.v1.pretrained.esmfold_structure_module_only_35M()
-
-
-def esmfold_structure_module_only_35M_270K():
-    """
-    ESMFold baseline model using 35M ESM-2, 0 folding blocks.
-    ESM-2 here is trained out to 270K updates.
-    This is a model designed to test the capabilities of the language model
-    when ablated for number of parameters in the language model.
-    See table S1 in (Lin et al, 2022).
-    """
-    import esm.esmfold.v1.pretrained
-    return esm.esmfold.v1.pretrained.esmfold_structure_module_only_35M_270K()
-
-
-def esmfold_structure_module_only_150M():
-    """
-    ESMFold baseline model using 150M ESM-2, 0 folding blocks.
-    ESM-2 here is trained out to 500K updates.
-    This is a model designed to test the capabilities of the language model
-    when ablated for number of parameters in the language model.
-    See table S1 in (Lin et al, 2022).
-    """
-    import esm.esmfold.v1.pretrained
-    return esm.esmfold.v1.pretrained.esmfold_structure_module_only_150M()
-
-
-def esmfold_structure_module_only_150M_270K():
-    """
-    ESMFold baseline model using 150M ESM-2, 0 folding blocks.
-    ESM-2 here is trained out to 270K updates.
-    This is a model designed to test the capabilities of the language model
-    when ablated for number of parameters in the language model.
-    See table S1 in (Lin et al, 2022).
-    """
-    import esm.esmfold.v1.pretrained
-    return esm.esmfold.v1.pretrained.esmfold_structure_module_only_150M_270K()
-
-
-def esmfold_structure_module_only_650M():
-    """
-    ESMFold baseline model using 650M ESM-2, 0 folding blocks.
-    ESM-2 here is trained out to 500K updates.
-    This is a model designed to test the capabilities of the language model
-    when ablated for number of parameters in the language model.
-    See table S1 in (Lin et al, 2022).
-    """
-    import esm.esmfold.v1.pretrained
-    return esm.esmfold.v1.pretrained.esmfold_structure_module_only_650M()
-
-
-def esmfold_structure_module_only_650M_270K():
-    """
-    ESMFold baseline model using 650M ESM-2, 0 folding blocks.
-    ESM-2 here is trained out to 270K updates.
-    This is a model designed to test the capabilities of the language model
-    when ablated for number of parameters in the language model.
-    See table S1 in (Lin et al, 2022).
-    """
-    import esm.esmfold.v1.pretrained
-    return esm.esmfold.v1.pretrained.esmfold_structure_module_only_650M_270K()
-
-
-def esmfold_structure_module_only_3B():
-    """
-    ESMFold baseline model using 3B ESM-2, 0 folding blocks.
-    ESM-2 here is trained out to 500K updates.
-    This is a model designed to test the capabilities of the language model
-    when ablated for number of parameters in the language model.
-    See table S1 in (Lin et al, 2022).
-    """
-    import esm.esmfold.v1.pretrained
-    return esm.esmfold.v1.pretrained.esmfold_structure_module_only_3B()
-
-
-def esmfold_structure_module_only_3B_270K():
-    """
-    ESMFold baseline model using 3B ESM-2, 0 folding blocks.
-    ESM-2 here is trained out to 270K updates.
-    This is a model designed to test the capabilities of the language model
-    when ablated for number of parameters in the language model.
-    See table S1 in (Lin et al, 2022).
-    """
-    import esm.esmfold.v1.pretrained
-    return esm.esmfold.v1.pretrained.esmfold_structure_module_only_3B_270K()
-
-
-def esmfold_structure_module_only_15B():
-    """
-    ESMFold baseline model using 15B ESM-2, 0 folding blocks.
-    ESM-2 here is trained out to 270K updates.
-    The 15B parameter ESM-2 was not trained out to 500K updates
-    This is a model designed to test the capabilities of the language model
-    when ablated for number of parameters in the language model.
-    See table S1 in (Lin et al, 2022).
-    """
-    import esm.esmfold.v1.pretrained
-    return esm.esmfold.v1.pretrained.esmfold_structure_module_only_15B()
 
 def rna_fm_utr(model_location=None):
     if model_location is not None:
@@ -801,10 +616,8 @@ def esm2_cds_3mer_t33(model_location=None, version=0):
         return load_model_and_alphabet_local(model_location, theme="rna-3mer")
 
     # final
-    if version == 0:
-        model_location = "/mnt/nas/user/chenjiayang/Models/RefSeq-CDS/RefSeq-CDS-3mer_ESM2-t33_CDS_NMXM/checkpoints/checkpoint_best.pt"
-    elif version == 1:
-        model_location = "/mnt/nas/user/chenjiayang/Models/RefSeq-CDS/RefSeq-CDS-3mer_ESM2-t33_CDS_NMXM-cos16+flat24/checkpoints/checkpoint_best.pt"
+    #if version == 0:
+    model_location = "/mnt/nas/user/chenjiayang/Models/RefSeq-CDS/RefSeq-CDS-3mer_ESM2-t33_CDS_NMXM/checkpoints/checkpoint_best.pt"
 
     # a6000
     #model_location = "/data/jychen/Models/RefSeq-CDS-lr5/RefSeq-CDS-3mer_ESM2/checkpoints/checkpoint_best.pt"
@@ -820,27 +633,8 @@ def esm2_cds_3mer_t33_dist(model_location=None, version=0):
         return load_model_and_alphabet_local(model_location, theme="rna-3mer")
 
     # jiyue hku
-    if version == 0:
-        model_location = "/mnt/nas/user/chenjiayang/Models/RefSeq-CDS/RefSeq-CDS-3mer_ESM2-t33_CDS+Dist-T10_NMXM-cos16/checkpoints/checkpoint_best.pt"
-        # model_location = "/mnt/nas/user/chenjiayang/Models/RefSeq-CDS/RefSeq-CDS-3mer_ESM2-t33_CDS+Dist-T10_NMXM-cos16+flat1-dw1/checkpoints/checkpoint_best.pt"
-    elif version == 1:
-        model_location = "/mnt/nas/user/chenjiayang/Models/RefSeq-CDS/RefSeq-CDS-3mer_ESM2-t33_CDS+Dist-T10_NMXM-cos16+flat4-dw1/checkpoints/checkpoint_best.pt"
-    elif version == 2:
-        model_location = "/mnt/nas/user/chenjiayang/Models/RefSeq-CDS/RefSeq-CDS-3mer_ESM2-t33_CDS+Dist-T10_NMXM-cos16+flat4/checkpoints/checkpoint_best.pt"
-    elif version == 3:
-        model_location = "/mnt/nas/user/chenjiayang/Models/RefSeq-CDS/RefSeq-CDS-3mer_ESM2-t33_CDS+Dist-T10_NMXM-cos16+flat7/checkpoints/checkpoint_best.pt"
-    elif version == 4:
-        model_location = "/mnt/nas/user/chenjiayang/Models/RefSeq-CDS/RefSeq-CDS-3mer_ESM2-t33_CDS+Dist-T10_NMXM-cos16+flat8/checkpoints/checkpoint_best.pt"
-    elif version == 5:
-        model_location = "/mnt/nas/user/chenjiayang/Models/RefSeq-CDS/RefSeq-CDS-3mer_ESM2-t33_CDS+Dist-T10_NMXM-cos16+flat9/checkpoints/checkpoint_best.pt"
-    elif version == 6:
-        model_location = "/mnt/nas/user/chenjiayang/Models/RefSeq-CDS/RefSeq-CDS-3mer_ESM2-t33_CDS+Dist-T10_NMXM-cos16+flat10/checkpoints/checkpoint_best.pt"
-    elif version == 7:
-        model_location = "/mnt/nas/user/chenjiayang/Models/RefSeq-CDS/RefSeq-CDS-3mer_ESM2-t33_CDS+Dist-T5_NMXM-cos16+flat2/checkpoints/checkpoint_best.pt"
-    elif version == 8:
-        model_location = "/mnt/nas/user/chenjiayang/Models/RefSeq-CDS/RefSeq-CDS-3mer_ESM2-t33_CDS+Dist-T5_NMXM-cos16+flat4/checkpoints/checkpoint_best.pt"
-    elif version == 9:
-        model_location = "/mnt/nas/user/chenjiayang/Models/RefSeq-CDS/RefSeq-CDS-3mer_ESM2-t33_CDS+Dist-T5_NMXM-cos16+flat6/checkpoints/checkpoint_best.pt"
+    # elif version == 3:
+    model_location = "/mnt/nas/user/chenjiayang/Models/RefSeq-CDS/RefSeq-CDS-3mer_ESM2-t33_CDS+Dist-T10_NMXM-cos16+flat7/checkpoints/checkpoint_best.pt"
 
     print("pretrained CDS-FM-t33-Dist loaded from: {}".format(model_location))
 
@@ -867,5 +661,11 @@ def esm1b_rna_t12(model_location=None):
     print("pretrained RNA-FM loaded from: {}".format(model_location))
 
     return load_model_and_alphabet_local(model_location, theme="rna")
+
+
+# mRNA-FMs
+def mrna_fms(utr5_model_location=None, cds_model_location=None, utr3_model_location=None):
+    print()
+
 
 

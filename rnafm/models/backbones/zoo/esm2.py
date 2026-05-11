@@ -9,8 +9,9 @@ import torch.nn as nn
 
 #from fairseq.models.biolm import esm
 #from redevelop.model.backbone.biolm import esm
-import rnafm.backbones as esm
-from ..modules import ContactPredictionHead, ESM1bLayerNorm, RobertaLMHead, TransformerLayer
+#import rnafm.backbones as esm
+from rnafm.data import Alphabet
+from rnafm.models.layers import ContactPredictionHead, ESM1bLayerNorm, RobertaLMHead, TransformerLayer
 
 # FSDP CJY at 2023.5.22
 
@@ -96,7 +97,7 @@ class ESM2(nn.Module):
         num_layers: int = 33,
         embed_dim: int = 1280,
         attention_heads: int = 20,
-        alphabet: Union[esm.data.Alphabet, str] = "ESM-1b",
+        alphabet: Union[Alphabet, str] = "ESM-1b",
         token_dropout: bool = True,
         # kmer_head_dim: int = 640,    # CJY add cnn head processor for a 3-mer processing, suitable for mRNA codon
         ffn_embed_dim: int = -1,  # CJY
@@ -106,8 +107,8 @@ class ESM2(nn.Module):
         self.embed_dim = embed_dim
         self.attention_heads = attention_heads
         self.ffn_embed_dim = ffn_embed_dim if ffn_embed_dim > 0 else embed_dim * 4
-        if not isinstance(alphabet, esm.data.Alphabet):
-            alphabet = esm.data.Alphabet.from_architecture(alphabet)
+        if not isinstance(alphabet, Alphabet):
+            alphabet = Alphabet.from_architecture(alphabet)
         self.alphabet = alphabet
         self.alphabet_size = len(alphabet)
         self.padding_idx = alphabet.padding_idx

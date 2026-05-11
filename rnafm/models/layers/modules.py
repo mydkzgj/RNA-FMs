@@ -508,7 +508,7 @@ class LM2ClassificationHead(nn.Module):
         self.convert_type = convert_type
         if self.convert_type == "lm-cds2trans":
             # cds2trans mapping matrix
-            from redevelop.model.backbone.biolm.esm.constants import proteinseq_toks, rnaseq_3mer_toks, cds2protein
+            from rnafm.data.constants import proteinseq_toks, rnaseq_3mer_toks, cds2protein
             # from fairseq.models.esm.constants import proteinseq_toks, rnaseq_3mer_toks, cds2protein
             # esm2: <cls>, <pad>, <eos>, <unk>, ..27.. <null_1>, <mask>     33 in total  bos: true, eos: true
             # ours: <s>, <pad>, </s>, <unk>, <inv>, <cls>, ..64.. <null1>, <null2>

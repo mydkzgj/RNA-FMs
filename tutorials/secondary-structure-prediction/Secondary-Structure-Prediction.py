@@ -1,11 +1,11 @@
-import fm
+import rnafm
 import torch
 
 
 
 if __name__=="__main__":
     #path= "/path/to/pretrained/model"
-    model, alphabet = fm.downstream.build_rnafm_resnet(type="ss") #, model_location=path)
+    model, alphabet = rnafm.downstream.build_rnafm_resnet(type="ss") #, model_location=path)
     batch_converter = alphabet.get_batch_converter()
     model.eval()  # disables dropout for deterministic results
 

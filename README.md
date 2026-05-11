@@ -309,24 +309,24 @@ Then, load **RNA-FM** within your own Python project:
 
 ```python
 import torch
-import fm
+import rnafm
 
 # 1. Load RNA-FM model
-model, alphabet = fm.pretrained.rna_fm_t12()
+model, alphabet = rnafm.pretrained.rna_fm_t12()
 batch_converter = alphabet.get_batch_converter()
 model.eval()  # disables dropout for deterministic results
 
 # 2. Prepare data
 data = [
-    ("RNA1", "GGGUGCGAUCAUACCAGCACUAAUGCCCUCCUGGGAAGUCCUCGUGUUGCACCCCU"),
-    ("RNA2", "GGGUGUCGCUCAGUUGGUAGAGUGCUUGCCUGGCAUGCAAGAAACCUUGGUUCAAUCCCCAGCACUGCA"),
-    ("RNA3", "CGAUUCNCGUUCCC--CCGCCUCCA"),
+  ("RNA1", "GGGUGCGAUCAUACCAGCACUAAUGCCCUCCUGGGAAGUCCUCGUGUUGCACCCCU"),
+  ("RNA2", "GGGUGUCGCUCAGUUGGUAGAGUGCUUGCCUGGCAUGCAAGAAACCUUGGUUCAAUCCCCAGCACUGCA"),
+  ("RNA3", "CGAUUCNCGUUCCC--CCGCCUCCA"),
 ]
 batch_labels, batch_strs, batch_tokens = batch_converter(data)
 
 # 3. Extract embeddings (on CPU)
 with torch.no_grad():
-    results = model(batch_tokens, repr_layers=[12])
+  results = model(batch_tokens, repr_layers=[12])
 token_embeddings = results["representations"][12]
 ```
 
@@ -336,24 +336,24 @@ For **mRNA-FM**, load with `fm.pretrained.mrna_fm_t12()` and ensure input sequen
 
 ```python
 import torch
-import fm
+import rnafm
 
 # 1. Load mRNA-FM model
-model, alphabet = fm.pretrained.mrna_fm_t12()
+model, alphabet = rnafm.pretrained.mrna_fm_t12()
 batch_converter = alphabet.get_batch_converter()
 model.eval()  # disables dropout for deterministic results
 
 # 2. Prepare data
 data = [
-    ("CDS1", "AUGGGGUGCGAUCAUACCAGCACUAAUGCCCUCCUGGGAAGUCCUCGUGUUGCACCCCUA"),
-    ("CDS2", "AUGGGGUGUCGCUCAGUUGGUAGAGUGCUUGCCUGGCAUGCAAGAAACCUUGGUUCAAUCCCCAGCACUGCA"),
-    ("CDS3", "AUGCGAUUCNCGUUCCC--CCGCCUCC"),
+  ("CDS1", "AUGGGGUGCGAUCAUACCAGCACUAAUGCCCUCCUGGGAAGUCCUCGUGUUGCACCCCUA"),
+  ("CDS2", "AUGGGGUGUCGCUCAGUUGGUAGAGUGCUUGCCUGGCAUGCAAGAAACCUUGGUUCAAUCCCCAGCACUGCA"),
+  ("CDS3", "AUGCGAUUCNCGUUCCC--CCGCCUCC"),
 ]
 batch_labels, batch_strs, batch_tokens = batch_converter(data)
 
 # 3. Extract embeddings (on CPU)
 with torch.no_grad():
-    results = model(batch_tokens, repr_layers=[12])
+  results = model(batch_tokens, repr_layers=[12])
 token_embeddings = results["representations"][12]
 ```
 

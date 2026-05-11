@@ -6,7 +6,7 @@
 from setuptools import setup
 
 
-with open("fm/version.py") as infile:
+with open("fm_old/version.py") as infile:
     exec(infile.read())
 
 with open("README_backup.md") as f:

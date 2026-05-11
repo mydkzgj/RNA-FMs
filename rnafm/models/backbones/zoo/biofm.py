@@ -1,5 +1,5 @@
 from torch import nn
-from ..modules import RobertaClassificationHead, LM2ClassificationHead
+from rnafm.models.layers import RobertaClassificationHead, LM2ClassificationHead
 
 class BioFM(nn.Module):
     """

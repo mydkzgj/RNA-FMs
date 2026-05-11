@@ -6,16 +6,15 @@
 import torch
 import torch.nn as nn
 
-from ..modules import (
+from rnafm.models.layers import (
     AxialTransformerLayer,
     LearnedPositionalEmbedding,
     RobertaLMHead,
     ESM1bLayerNorm,
     ContactPredictionHead,
+    RowSelfAttention,
+    ColumnSelfAttention,
 )
-
-from ..axial_attention import RowSelfAttention, ColumnSelfAttention
-
 
 
 class MSATransformer(nn.Module):
