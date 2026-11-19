@@ -2,6 +2,7 @@ from .backbones import *  # noqa: F401,F403
 from .heads import *  # noqa: F401,F403
 from .layers import *  # noqa: F401,F403
 from .base import BaseModel  # noqa: F401
+from .workflow import *  # noqa: F401,F403
 
 MODEL_REGISTRY = {}
 

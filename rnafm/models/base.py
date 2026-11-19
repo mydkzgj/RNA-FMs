@@ -78,6 +78,119 @@ class BaseModel(nn.Module):
         alphabet = getattr(backbone, "alphabet", None) or getattr(backbone, "alphabet_dict", None)
         return model, alphabet
 
+    # -----------------------------------------------------------------------
+    # The CTL workflow as methods: prediction -> attribution -> optimization.
+    # These tokenise for you and default ``target`` to the model's sole head;
+    # the implementations live in ``rnafm.models.workflow``.
+    # -----------------------------------------------------------------------
+    def targets(self):
+        """The ``results`` keys this model's heads write, in order."""
+        return [n.split(":", 1)[1] if ":" in n else n for n in self.downstream_modules]
+
+    def _resolve_target(self, target=None):
+        if target is not None:
+            return target
+        available = self.targets()
+        if len(available) == 1:
+            return available[0]
+        if not available:
+            raise RuntimeError(
+                "this model has no head, so there is nothing to predict -- build one with "
+                "build_model(name, heads=...), or use build_backbone(name) for embeddings")
+        raise ValueError(f"this model carries {len(available)} heads, so the target is "
+                         f"ambiguous -- pass target=<one of {available}>")
+
+    def _alphabet(self):
+        """The one :class:`~rnafm.data.alphabet.Alphabet` this model tokenises with, or
+        ``None`` when the backbone reads several token streams.
+
+        ``backbone_alphabet`` is a dict keyed by sub-backbone name -- a single entry for a
+        plain backbone, several for a combined one (mRNA-FMs).
+        """
+        alphabet = self.backbone_alphabet
+        if hasattr(alphabet, "get_batch_converter"):
+            return alphabet
+        if isinstance(alphabet, dict):
+            if len(alphabet) != 1:
+                return None
+            sole = next(iter(alphabet.values()))
+            return sole if hasattr(sole, "get_batch_converter") else None
+        return getattr(self.backbone, "alphabet", None)
+
+    def _require_alphabet(self):
+        alphabet = self._alphabet()
+        if alphabet is None:
+            raise TypeError(
+                "this backbone reads several token streams (mRNA-FMs), so it cannot "
+                "tokenise a bare sequence -- pass a prebuilt inputs dict instead")
+        return alphabet
+
+    def _k_mer(self):
+        """Tokens per residue, read off the vocabulary: 3 for a codon model, else 1."""
+        toks = getattr(self._alphabet(), "standard_toks", None) or []
+        return len(toks[0]) if toks and isinstance(toks[0], str) else 1
+
+    def _tokenize(self, sequence, name="seq"):
+        """``str`` / ``[str]`` / ``[(name, seq)]`` -> ``(descriptions, token tensor)``."""
+        alphabet = self._require_alphabet()
+        if isinstance(sequence, str):
+            data = [(name, sequence)]
+        elif len(sequence) and isinstance(sequence[0], str):
+            data = [(f"{name}{i}", s) for i, s in enumerate(sequence)]
+        else:
+            data = list(sequence)
+        descriptions, _, tokens = alphabet.get_batch_converter()(data, self._k_mer())
+        return descriptions, tokens
+
+    def _inputs(self, sequence, name="seq"):
+        """Anything :meth:`_tokenize` accepts, or an already-built inputs dict."""
+        if isinstance(sequence, dict):
+            return sequence
+        descriptions, tokens = self._tokenize(sequence, name=name)
+        return {"description": list(descriptions),
+                "token": tokens.to(next(self.parameters()).device)}
+
+    def predict(self, sequence, *, target=None, name="seq", **kw):
+        """Score ``sequence`` with this model's head -- step 1, **prediction**.
+
+        Returns a float for a single sequence, else an ``(N,)`` array.
+        """
+        from .workflow.prediction import score_sequences
+        tokens = (sequence["token"] if isinstance(sequence, dict)
+                  else self._tokenize(sequence, name=name)[1])
+        if hasattr(tokens, "detach"):
+            tokens = tokens.detach().cpu().numpy()
+        scores, _ = score_sequences(self, self._resolve_target(target), tokens,
+                                    name=name, **kw)
+        return float(scores[0]) if isinstance(sequence, str) else scores
+
+    def attribute(self, sequence, *, target=None, name="seq", **features):
+        """Explain the score of ``sequence`` -- step 2, **attribution**.
+
+        Returns ``(prediction, attenweight, attribution, extra)``. Needs a forward *and*
+        a backward pass; for the attention weight alone use
+        :func:`~rnafm.models.workflow.attribution.position_weights`.
+
+        Any extra keyword argument is passed through as a sample-level input feature, for
+        the heads that consume them::
+
+            model.attribute(cds, species=onehot(...), cdslenlog=torch.tensor([[2.7]]))
+        """
+        from .workflow.attribution import interpret_ctl
+        inputs = self._inputs(sequence, name=name)
+        if features:
+            inputs = {**inputs, **features}
+        return interpret_ctl(self, self._resolve_target(target), inputs)
+
+    def optimize(self, sequence, *, target=None, **kw):
+        """Search for a higher-scoring variant of ``sequence`` -- step 3,
+        **optimization**. Returns a
+        :class:`~rnafm.models.workflow.optimization.Trajectory`.
+        """
+        from .workflow.optimization import optimize as _optimize
+        return _optimize(self, self._require_alphabet(), sequence,
+                         target=self._resolve_target(target), **kw)
+
     def _backbone_keys(self):
         if hasattr(self.backbone, "module_dict"):
             return list(self.backbone.module_dict.keys())

@@ -14,11 +14,11 @@ CDS, and the streams assemble into a full-mRNA representation. Heads attach with
 PYTHONPATH=<repo-root> python tutorials/mRNA-FMs/mRNA-Degradation-Cell_CombOpt.py
 ```
 
-Each demo reads a full mRNA's 5'UTR / CDS / 3'UTR from `examples/*.csv` (building the token streams on the fly) and uses the library helpers `rnafm.models.utils` (otherwise self-contained).
+Each demo reads a full mRNA's 5'UTR / CDS / 3'UTR from `examples/*.csv` and builds the four token streams on the fly — the combined backbone takes several streams, so these scripts hand `model.attribute(inputs)` a prebuilt input dict rather than a bare sequence (otherwise self-contained).
 
 ## Visualising interpretability (shared by CDS-FM + mRNA-FMs)
 
-`rnafm.models.utils.plot_interpretability(attribution, attenweight, *, aggregation, ...)`
+`rnafm.models.workflow.attribution.plot_interpretability(attribution, attenweight, *, aggregation, ...)`
 picks the aggregation per task; **nothing is dropped, so the bars sum to the output**:
 
 | `aggregation` | bars | used by |

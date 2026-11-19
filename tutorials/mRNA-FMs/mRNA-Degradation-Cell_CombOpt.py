@@ -16,7 +16,7 @@ import csv
 import os
 import torch
 from rnafm.models import build_model
-from rnafm.models.utils import interpret_ctl, plot_interpretability
+from rnafm.models.workflow.attribution import plot_interpretability
 
 EXAMPLE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "examples")
 
@@ -49,7 +49,7 @@ for k, v in token.items():
     print(f"     {k:22s} {tuple(v.shape)}")
 
 # 3. OUTPUT (+ interpretation).
-pred, attenweight, attribution, extra = interpret_ctl(model, "r-deg-cell", inputs)
+pred, attenweight, attribution, extra = model.attribute(inputs)
 top = [(i, round(attribution[i].item(), 4)) for i in sorted(attribution.abs().topk(5).indices.tolist())]
 print(f"\npredicted degradation (r-deg-cell): {pred:+.4f}")
 print(f"top mRNA positions by |attribution|: {top}")

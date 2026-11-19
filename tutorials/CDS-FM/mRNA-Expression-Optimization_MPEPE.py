@@ -26,9 +26,8 @@ import os
 
 import torch
 
-from rnafm.design import optimize, plot_trajectories, score_sequences
 from rnafm.models import build_model
-from rnafm.models.utils import interpret_ctl
+from rnafm.models.workflow.optimization import plot_trajectories
 
 EXAMPLE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "examples")
 TARGET = "pe-cls"
@@ -43,7 +42,7 @@ p.add_argument("--skip-baseline", action="store_true", help="only run the guided
 args = p.parse_args()
 
 # 1. MODEL -- CDS-FM backbone + the 20-fold ensemble ranker that scores candidates.
-model, alphabet = build_model("cds-fm", heads="mRNA-Expression-Ranker")
+model, _ = build_model("cds-fm", heads="mRNA-Expression-Ranker")
 model.to(args.device).eval()
 
 # 2. DATA -- the wild type we optimize, plus the published variants we compare against.
@@ -59,28 +58,26 @@ print(f"input CDS   : {wt['name']}  ({len(wt['sequence'])} nt = "
 #    precision). `measured_expression` is the wet-lab value, and only exists for WT / L7M.
 print(f"\n{'sequence':26} {'role':18} {'predicted':>10} {'published':>10} {'measured':>9}")
 for r in rows:
-    _, _, tok = alphabet.get_batch_converter()([(r["name"], r["sequence"])], 3)
-    score, _ = score_sequences(model, TARGET, tok.numpy(), name=r["name"],
-                               device=args.device, batch_size=1)
+    score = model.predict(r["sequence"], name=r["name"])
     ref = f"{float(r['reference_pe_cls']):+.4f}" if r["reference_pe_cls"] else "-"
     meas = f"{float(r['measured_expression']):+.3f}" if r["measured_expression"] else "-"
-    print(f"{r['name']:26} {r['role']:18} {score[0]:>+10.4f} {ref:>10} {meas:>9}")
+    print(f"{r['name']:26} {r['role']:18} {score:>+10.4f} {ref:>10} {meas:>9}")
 
 # 4. OPTIMIZE -- attention-guided, then the uniform baseline for comparison.
 #    vocab="any": any codon may replace any codon, so the protein may change too -- the
 #    heterologous-expression setting of this dataset (use "synonymous" to fix the protein).
 print(f"\n--- attention-guided ({args.rounds} rounds) ---")
-guided = optimize(model, alphabet, wt["sequence"], target=TARGET, rounds=args.rounds,
-                  guide="attention", vocab="any", direction="max",
-                  n_positions=1, n_candidates=None,      # exhaustive scan at one position
-                  seed=args.seed, device=args.device, batch_size=args.batch_size,
-                  name=wt["name"])
+guided = model.optimize(wt["sequence"], rounds=args.rounds,
+                        guide="attention", vocab="any", direction="max",
+                        n_positions=1, n_candidates=None,   # exhaustive scan at one position
+                        seed=args.seed, device=args.device, batch_size=args.batch_size,
+                        name=wt["name"])
 
 runs = {"attention-guided": guided}
 if not args.skip_baseline:
     print(f"\n--- uniform baseline ({args.rounds} rounds) ---")
-    runs["random (uniform)"] = optimize(
-        model, alphabet, wt["sequence"], target=TARGET, rounds=args.rounds,
+    runs["random (uniform)"] = model.optimize(
+        wt["sequence"], rounds=args.rounds,
         guide="uniform", vocab="any", direction="max",
         n_positions=1, n_candidates=None,
         seed=args.seed, device=args.device, batch_size=args.batch_size, name=wt["name"])
@@ -92,9 +89,7 @@ if not args.skip_baseline:
 #    of the 7 highest-attribution sites in the first 60 nt, guided mutation hit 4 and
 #    random mutation 1 -- over the full 100 rounds, so expect less from a short demo.
 WINDOW_NT, TOP_K = 60, 7
-_, _, token = alphabet.get_batch_converter()([(wt["name"], wt["sequence"])], 3)
-_, attenweight, attribution, _ = interpret_ctl(
-    model, TARGET, {"description": [wt["name"]], "token": token.to(args.device)})
+_, attenweight, attribution, _ = model.attribute(wt["sequence"], name=wt["name"])
 # attribution[0] is the cls slot, so token slot i+1 is codon i
 codon_attr = attribution[1:1 + WINDOW_NT // 3].abs()
 top_codons = sorted(codon_attr.topk(min(TOP_K, len(codon_attr))).indices.tolist())

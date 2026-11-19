@@ -13,26 +13,24 @@ Run:  PYTHONPATH=<repo-root> python mRNA-Expression-Regression_mRFP.py
 import csv
 import os
 from rnafm.models import build_model
-from rnafm.models.utils import interpret_ctl, plot_interpretability
+from rnafm.models.workflow.attribution import plot_interpretability
 
 EXAMPLE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "examples")
 
 # 1. MODEL -- CDS-FM backbone + the expression-regression head, from the HF repo.
 model, alphabet = build_model("cds-fm", heads="mRNA-Expression-Regressor")
 
-# 2. DATA -- a coding sequence from the example CSV. CDS-FM reads CODONS, so tokenise
-#    with k_mer=3: <cls> + codons + <eos>.
+# 2. DATA -- a coding sequence from the example CSV. CDS-FM reads CODONS; the method
+#    tokenises for you, reading k_mer=3 off the alphabet's vocabulary.
 with open(os.path.join(EXAMPLE_DIR, "mRNA-Expression-Regression_mRFP.csv")) as f:
     row = next(csv.DictReader(f))
 name, cds = row["name"], row["sequence"]
-_, _, token = alphabet.get_batch_converter()([(name, cds)], 3)
-inputs = {"description": [name], "token": token}
 print(f"input mRNA : {name}  ({len(cds)} nt)")
 print(f"  sequence : {cds[:60]}...")
-print(f"  tokens   : {tuple(token.shape)}  (cls + {len(cds) // 3} codons + eos)")
+print(f"  tokens   : 1 + {len(cds) // 3}  (<cls> + codons -- no <eos> in this alphabet)")
 
 # 3. OUTPUT (+ interpretation) -- prediction, attention weight, attribution.
-pred, attenweight, attribution, extra = interpret_ctl(model, "pe", inputs)
+pred, attenweight, attribution, extra = model.attribute(cds, name=name)
 top = [(i, round(attribution[i].item(), 4)) for i in sorted(attribution.abs().topk(5).indices.tolist())]
 print(f"\npredicted expression (pe): {pred:+.4f}")
 print(f"attention weight : {tuple(attenweight.shape)}  (where the head looks)")

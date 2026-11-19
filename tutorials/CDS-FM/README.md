@@ -20,8 +20,8 @@ PYTHONPATH=<repo-root> python tutorials/CDS-FM/mRNA-Expression-Regression_mRFP.p
 
 `mRNA-Expression-Optimization_MPEPE.py` closes the CTL loop: instead of only scoring a
 sequence, it uses the head's own attention weight to decide *where* to mutate, scores
-every allowed replacement codon there, and keeps the best — the library side of this is
-`rnafm.design` (`optimize` + `plot_trajectories`).
+every allowed replacement codon there, and keeps the best — called as
+`model.optimize(seq, rounds=100)`, over `rnafm.models.workflow.optimization`.
 
 ```bash
 PYTHONPATH=<repo-root> python tutorials/CDS-FM/mRNA-Expression-Optimization_MPEPE.py            # 10 rounds, quick
@@ -36,8 +36,9 @@ dataset is the heterologous setting, so the demo uses `"any"`). The example CSV 
 the published 7-mutation and optimum variants, so the run prints predicted-vs-published
 scores as a check.
 
-The prediction demos load a real coding sequence per task from a readable `examples/*.csv` (CDS-FM reads codons, so `alphabet.get_batch_converter()(data, 3)`),
-and use the library's `rnafm.models.utils` (`interpret_ctl` + `plot_interpretability`);
+The prediction demos load a real coding sequence per task from a readable `examples/*.csv`
+and call `model.predict(cds)` / `model.attribute(cds)` — the method reads the codon
+vocabulary off the alphabet, so you no longer pass `k_mer=3` by hand;
 each script is otherwise self-contained. The CTL interpretability (attribution +
 attention weight) is visualised via `plot_interpretability(..., aggregation=...)` — see
 `../mRNA-FMs/README.md` / the top README for the aggregation modes.

@@ -8,10 +8,9 @@ the attention weight picks which position to mutate, every allowed replacement c
 scored by the head itself, and the best variant is carried forward.
 
     from rnafm.models import build_model
-    from rnafm.design import optimize
 
-    model, alphabet = build_model("cds-fm", heads="mRNA-Expression-Ranker")
-    traj = optimize(model, alphabet, wt_cds, target="pe-cls", rounds=100)
+    model, _ = build_model("cds-fm", heads="mRNA-Expression-Ranker")
+    traj = model.optimize(wt_cds, rounds=100)          # the convenient form
     print(traj.best_score, traj.n_mutations)
 
 Two knobs carry the comparison reported in the paper:
@@ -34,10 +33,11 @@ stays free of a plotting dependency.
 import numpy as np
 import torch
 
-from .data.constants import cds2protein
+from rnafm.data.constants import cds2protein
 
-__all__ = ["optimize", "Trajectory", "plot_trajectories",
-           "score_sequences", "position_weights", "replacement_table"]
+from .prediction import score_sequences
+
+__all__ = ["optimize", "Trajectory", "plot_trajectories", "replacement_table"]
 
 CODON = 3
 
@@ -93,36 +93,6 @@ def _mutable_positions(alphabet, tokens, fix_flank=2):
         ok[:fix_flank] = False
         ok[-fix_flank:] = False
     return ok
-
-
-# ---------------------------------------------------------------------------
-# Scoring
-# ---------------------------------------------------------------------------
-def score_sequences(model, target, tokens, *, name="seq", device=None, batch_size=16,
-                    with_attention=False):
-    """Run the head over a batch of token rows. Returns ``(scores, attenweight)`` with
-    ``scores`` ``(N,)`` and ``attenweight`` ``(N, L)`` (mean over heads, cls-query row)
-    or ``None`` when ``with_attention`` is False."""
-    tokens = np.atleast_2d(np.asarray(tokens))
-    device = device or next(model.parameters()).device
-    scores, aws = [], []
-    for i in range(0, len(tokens), batch_size):
-        chunk = tokens[i:i + batch_size]
-        inputs = {"description": [name] * len(chunk),
-                  "token": torch.as_tensor(chunk, dtype=torch.int64, device=device)}
-        with torch.no_grad():
-            out = model(inputs)
-        scores.append(out[target].reshape(len(chunk), -1)[:, 0].float().cpu().numpy())
-        if with_attention:
-            aw = out[f"{target}/attenweight"].mean(dim=1)[:, 0, :]
-            aws.append(aw.float().cpu().numpy())
-    return np.concatenate(scores), (np.concatenate(aws) if with_attention else None)
-
-
-def position_weights(model, target, tokens, **kw):
-    """CTL attention weight over positions for a single sequence: ``(L,)``."""
-    _, aw = score_sequences(model, target, tokens, with_attention=True, **kw)
-    return aw[0]
 
 
 # ---------------------------------------------------------------------------

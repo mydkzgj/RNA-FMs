@@ -20,11 +20,13 @@ PYTHONPATH=<repo-root> python tutorials/ESM/Protein-Contact-Prediction.py
 
 **Each script is self-contained** — grab one `.py` and run it; it depends only on the
 installed `rnafm` library (and, for the mRNA demos, its example input (a readable `.csv`) in the folder's own
-`examples/` subdir, e.g. `CDS-FM/examples/`). The CTL interpretability is a **library**
-utility, `rnafm.models.utils`
-(`interpret_ctl` to extract attribution / attention weight, `plot_interpretability` to
-visualise it), and the optimization that builds on it is `rnafm.design`
-(`optimize` to run an attention-guided search, `plot_trajectories` to compare runs).
+`examples/` subdir, e.g. `CDS-FM/examples/`). The three steps of the CTL loop are
+**methods on the model**, which tokenise for you — `model.predict(seq)`,
+`model.attribute(seq)`, `model.optimize(seq)` — over the library's
+`rnafm.models.workflow` (one module per step: `prediction`, `attribution`,
+`optimization`). The plotting helpers take no model, so scripts import those directly:
+`plot_interpretability` from `...workflow.attribution`, `plot_trajectories` from
+`...workflow.optimization`.
 Models download from the private HF repo `mydkzgj/RNA-FMs`
 (token via `HF_TOKEN` / `huggingface-cli login`); ESM backbones from the public fair-esm hub.
 

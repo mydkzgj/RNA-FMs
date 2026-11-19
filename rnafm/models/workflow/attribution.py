@@ -1,12 +1,20 @@
 # encoding: utf-8
-"""Interpretability utilities for the CTL (compact-attention) seq-like heads.
+"""Attribution -- the second step of the CTL loop
+(prediction -> **attribution** -> optimization).
 
-Two paired helpers, importable as ``from rnafm.models.utils import ...``:
+The CTL heads do not only score a sequence, they also say *where* they are looking. Three
+helpers read that out; the convenient form is the model's own method::
+
+    model, _ = build_model("cds-fm", heads="mRNA-Expression-Regressor")
+    prediction, attenweight, attribution, extra = model.attribute(cds)
 
   * ``interpret_ctl(model, target, inputs)`` -- run a built model and extract the two
     interpretability signals: per-position ``attribution`` (gradient x value) and
     ``attenweight`` (cls-query attention), plus per-feature ``extra`` attribution when the
-    head consumes sample-level features (iCodon).
+    head consumes sample-level features (iCodon). Needs a **forward and a backward** pass.
+  * ``position_weights(model, target, tokens)`` -- the attention weight alone, from a
+    forward pass only. Cheap, which is why the search in :mod:`.optimization` uses this
+    one every round rather than ``interpret_ctl``.
   * ``plot_interpretability(attribution, attenweight, *, aggregation, ...)`` -- visualise
     them with a task-appropriate aggregation (``position`` / ``region`` / ``feature``).
 
@@ -14,6 +22,10 @@ Two paired helpers, importable as ``from rnafm.models.utils import ...``:
 free of a plotting dependency.
 """
 import numpy as np
+
+from .prediction import score_sequences
+
+__all__ = ["interpret_ctl", "position_weights", "plot_interpretability"]
 
 
 # ---------------------------------------------------------------------------
@@ -137,3 +149,16 @@ def plot_interpretability(attribution, attenweight, *, aggregation, name="sample
     fig.savefig(save_path, dpi=130)
     plt.close(fig)
     return save_path
+
+
+# ---------------------------------------------------------------------------
+# Attention weight only (the cheap signal the search runs on)
+# ---------------------------------------------------------------------------
+def position_weights(model, target, tokens, **kw):
+    """CTL attention weight over positions for a single sequence: ``(L,)``.
+
+    Forward pass only -- no gradient, so unlike :func:`interpret_ctl` this gives the
+    attention weight but *not* the attribution. That is the trade the optimizer wants.
+    """
+    _, aw = score_sequences(model, target, tokens, with_attention=True, **kw)
+    return aw[0]

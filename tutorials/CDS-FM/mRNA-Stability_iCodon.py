@@ -17,7 +17,7 @@ import csv
 import os
 import torch
 from rnafm.models import build_model
-from rnafm.models.utils import interpret_ctl, plot_interpretability
+from rnafm.models.workflow.attribution import plot_interpretability
 
 EXAMPLE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "examples")
 
@@ -41,9 +41,7 @@ model, alphabet = build_model("cds-fm", heads="mRNA-Stability-Predictor")
 with open(os.path.join(EXAMPLE_DIR, "mRNA-Stability_iCodon.csv")) as f:
     row = next(csv.DictReader(f))
 name, cds = row["name"], row["sequence"]
-_, _, token = alphabet.get_batch_converter()([(name, cds)], 3)
-inputs = {
-    "description": [name], "token": token,
+features = {
     "species": onehot(row["species"], SPECIES),
     "cell_type": onehot(row["cell_type"], CELL_TYPE),
     "datatype": onehot(row["datatype"], DATATYPE),
@@ -54,7 +52,7 @@ print(f"input mRNA : {name}  ({len(cds)} nt, {len(cds) // 3} codons)")
 print(f"  features : species={row['species']}  cell_type={row['cell_type']}  datatype={row['datatype']}")
 
 # 3. OUTPUT (+ interpretation).
-pred, attenweight, attribution, extra = interpret_ctl(model, "r-mrs", inputs)
+pred, attenweight, attribution, extra = model.attribute(cds, name=name, **features)
 top = [(i, round(attribution[i].item(), 4)) for i in sorted(attribution.abs().topk(5).indices.tolist())]
 print(f"\npredicted stability (r-mrs): {pred:+.4f}")
 print(f"top codons by |attribution|: {top}")

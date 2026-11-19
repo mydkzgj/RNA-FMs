@@ -13,25 +13,23 @@ import csv
 import os
 import torch
 from rnafm.models import build_model
-from rnafm.models.utils import interpret_ctl, plot_interpretability
+from rnafm.models.workflow.attribution import plot_interpretability
 
 EXAMPLE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "examples")
 
 # 1. MODEL -- CDS-FM backbone + the expression-classification head.
 model, alphabet = build_model("cds-fm", heads="mRNA-Expression-Classifier")
 
-# 2. DATA -- a coding sequence from the example CSV, codon-tokenised (k_mer=3).
+# 2. DATA -- a coding sequence from the example CSV; `model.attribute` codon-tokenises it.
 with open(os.path.join(EXAMPLE_DIR, "mRNA-Expression-Classification_MPEPE.csv")) as f:
     row = next(csv.DictReader(f))
 name, cds = row["name"], row["sequence"]
-_, _, token = alphabet.get_batch_converter()([(name, cds)], 3)
-inputs = {"description": [name], "token": token}
 print(f"input mRNA : {name}  ({len(cds)} nt)")
 print(f"  sequence : {cds[:60]}...")
-print(f"  tokens   : {tuple(token.shape)}  (cls + {len(cds) // 3} codons + eos)")
+print(f"  tokens   : 1 + {len(cds) // 3}  (<cls> + codons -- no <eos> in this alphabet)")
 
 # 3. OUTPUT -- classifier emits a logit; sigmoid turns it into a probability.
-logit, attenweight, attribution, extra = interpret_ctl(model, "pe-cls", inputs)
+logit, attenweight, attribution, extra = model.attribute(cds, name=name)
 prob = torch.sigmoid(torch.tensor(logit)).item()
 top = [(i, round(attribution[i].item(), 4)) for i in sorted(attribution.abs().topk(5).indices.tolist())]
 print(f"\nlogit (pe-cls): {logit:+.4f}  ->  P(high expression) = {prob:.3f}")

@@ -14,7 +14,7 @@ import csv
 import os
 import torch
 from rnafm.models import build_model
-from rnafm.models.utils import interpret_ctl, plot_interpretability
+from rnafm.models.workflow.attribution import plot_interpretability
 
 EXAMPLE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "examples")
 
@@ -42,7 +42,7 @@ inputs = {"description": [name], "token": token}
 cds_bounds = (len(u5), len(u5) + len(cds))
 print(f"input mRNA : {name}  (5'UTR {len(u5)} / CDS {len(cds)} / 3'UTR {len(u3)} nt)")
 
-pred, attenweight, attribution, extra = interpret_ctl(model, "r-rbl-cell", inputs)
+pred, attenweight, attribution, extra = model.attribute(inputs)
 top = [(i, round(attribution[i].item(), 4)) for i in sorted(attribution.abs().topk(5).indices.tolist())]
 print(f"predicted ribosome load (r-rbl-cell): {pred:+.4f}")
 print(f"top mRNA positions by |attribution|: {top}")
