@@ -5,7 +5,7 @@
 """
 
 from .seqlike_ew_predictor import SeqLike_EleWise_Predictor
-from ..downstream import EnsembleDownstreamStreamModule
+from ..base import EnsembleDownstreamStreamModule
 
 def choose_elewise_predictor(elewise_predictor_name, downstream_args, backbone_args, backbone_alphabet, backbone_inputmap):
     if "#ensemble-" in elewise_predictor_name:

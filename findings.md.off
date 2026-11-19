@@ -1,0 +1,27 @@
+# Backbone Refactor Findings
+
+## Initial Context
+- Current `base.py` has `_REGISTRY` and `register_backbone`; registered classes must inherit `BaseBackbone`.
+- `builder.choose_backbone_base()` resolves names using `_find_backbone_cls()` and calls `cls.load()`.
+- `zoo/biofm.py` currently contains both low-level `BioFM(nn.Module)` and `BioFMBackbone(BaseBackbone)`.
+- Existing `BioFMBackbone` handles `CDS-FM-*` names directly in `_load_model_and_alphabet()`.
+
+## Import Coupling
+- `rnafm/models/pretrained.py` imports `ProteinBertModel`, `ESM2`, `BioFM`, and `MSATransformer` from `.backbones.zoo`.
+- `pretrained.rna_fm_test()` and `pretrained.rna_fm_ss()` import `rnafm.models.backbones.zoo.rna_fm` only to trigger registration.
+- `backbones/__init__.py` currently re-exports `from .zoo import *`.
+- Low-level ESM classes are in `zoo/esm1.py`, `zoo/esm2.py`, and `zoo/msa_transformer.py`.
+
+## Final Shape
+- Low-level ESM implementation now lives under `rnafm/models/backbones/esm/`.
+- `rnafm/models/backbones/biofm.py` contains `BioFM`, which directly inherits `BaseBackbone` and is registered with `@register_model`.
+- `rnafm/models/backbones/rna_fm.py` contains registered RNA-FM wrappers.
+- `backbones/base.py` now exposes `BaseBackbone`, `register_model`, and `register_model_architecture`; `BackboneBase` was removed and `register_backbone` remains as an alias.
+- `backbones/zoo/__init__.py` is a compatibility shim for old import paths.
+- Architecture functions cover `RNA-FM`, `RNA-FM-UTR`, `RNA-FM-2`, `biofm*`, `CDS-FM-t24`, `CDS-FM-t24-dist`, `CDS-FM-t33*`, and `CDS-FM-t33-dist*`.
+
+## Verification
+- Local `python3 -m compileall -q rnafm/models/backbones rnafm/models/pretrained.py` passed.
+- Remote PyCharm selected config `Python.Embedding-Extraction` passed after sync.
+- Remote registry smoke test confirmed expected model/architecture resolution for RNA-FM and CDS-FM names.
+- After removing `BioFMBackbone`, remote smoke test confirmed `biofm-test`, `CDS-FM-t24`, and `CDS-FM-t33-dist~4` resolve to `BioFM -> BaseBackbone`.

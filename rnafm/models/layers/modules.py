@@ -426,20 +426,90 @@ class ContactPredictionHead(nn.Module):
         return self.activation(self.regression(attentions).squeeze(3))
 
 
+# class RobertaClassificationHead(nn.Module):
+#     """Head for sentence-level classification tasks."""
+#
+#     def __init__(
+#         self,
+#         input_dim,
+#         inner_dim,
+#         num_classes,
+#         #activation_fn,
+#         pooler_dropout,
+#         #q_noise=0,
+#         #qn_block_size=8,
+#         #do_spectral_norm=False,
+#         head_type=None,  # linear or mlp
+#     ):
+#         super().__init__()
+#         self.head_type = head_type if head_type is not None else "mlp"
+#         if self.head_type == "mlp":
+#             # self.layer_norm = nn.LayerNorm(input_dim)
+#             self.dense = nn.Linear(input_dim, inner_dim)
+#             self.activation_fn = nn.GELU()  # utils.get_activation_fn(activation_fn)
+#             self.dropout = nn.Dropout(p=pooler_dropout)
+#             self.out_proj = nn.Linear(inner_dim, num_classes)
+#         elif self.head_type == "mlp-ln":
+#             self.dense = nn.Linear(input_dim, inner_dim)
+#             self.activation_fn = nn.GELU()  # utils.get_activation_fn(activation_fn)
+#             self.layer_norm = nn.LayerNorm(inner_dim)
+#             self.dropout = nn.Dropout(p=pooler_dropout)
+#             self.out_proj = nn.Linear(inner_dim, num_classes)
+#         elif head_type == "linear":
+#             # self.layer_norm = nn.LayerNorm(input_dim)
+#             self.dropout = nn.Dropout(p=pooler_dropout)
+#             self.out_proj = nn.Linear(input_dim, num_classes)
+#
+#         # self.out_proj = apply_quant_noise_(
+#         #     nn.Linear(inner_dim, num_classes), q_noise, qn_block_size
+#         # )
+#         # if do_spectral_norm:
+#         #     if q_noise != 0:
+#         #         raise NotImplementedError(
+#         #             "Attempting to use Spectral Normalization with Quant Noise. This is not officially supported"
+#         #         )
+#         #     self.out_proj = torch.nn.utils.spectral_norm(self.out_proj)
+#         # self.out_proj = torch.nn.utils.spectral_norm(self.out_proj)
+#
+#     def forward(self, features, input_type="all", masked_tokens=None, concerned_tokens=None, **kwargs):
+#         if input_type == "cls":
+#             x = features[:, 0, :]  # take <s> token (equiv. to [CLS])
+#         elif input_type == "all":
+#             x = features
+#         elif input_type == "mask":
+#             x = features[masked_tokens, :] if masked_tokens is not None else features
+#         elif input_type == "concern":
+#             x = features[concerned_tokens, :] if concerned_tokens is not None else features
+#         elif input_type == "union":
+#             x = features[masked_tokens | concerned_tokens, :] if masked_tokens is not None and concerned_tokens is not None else features
+#         else:
+#             raise Exception
+#         # x = features[:, 1:, :].mean(dim=1)
+#         # x = self.layer_norm(x)
+#         if self.head_type == "mlp":
+#             x = self.dropout(x)
+#             x = self.dense(x)
+#             inner_x = self.activation_fn(x)
+#         elif self.head_type == "mlp-ln":
+#             x = self.dropout(x)
+#             x = self.dense(x)
+#             x = self.activation_fn(x)
+#             inner_x = self.layer_norm(x)
+#         x = self.dropout(x)
+#         x = self.out_proj(x)
+#         return x, inner_x
+
+
 class RobertaClassificationHead(nn.Module):
     """Head for sentence-level classification tasks."""
 
     def __init__(
-        self,
-        input_dim,
-        inner_dim,
-        num_classes,
-        #activation_fn,
-        pooler_dropout,
-        #q_noise=0,
-        #qn_block_size=8,
-        #do_spectral_norm=False,
-        head_type=None,  # linear or mlp
+            self,
+            input_dim,
+            inner_dim,
+            num_classes,
+            pooler_dropout,
+            head_type="mlp",  # linear or mlp
     ):
         super().__init__()
         self.head_type = head_type if head_type is not None else "mlp"
@@ -460,32 +530,8 @@ class RobertaClassificationHead(nn.Module):
             self.dropout = nn.Dropout(p=pooler_dropout)
             self.out_proj = nn.Linear(input_dim, num_classes)
 
-        # self.out_proj = apply_quant_noise_(
-        #     nn.Linear(inner_dim, num_classes), q_noise, qn_block_size
-        # )
-        # if do_spectral_norm:
-        #     if q_noise != 0:
-        #         raise NotImplementedError(
-        #             "Attempting to use Spectral Normalization with Quant Noise. This is not officially supported"
-        #         )
-        #     self.out_proj = torch.nn.utils.spectral_norm(self.out_proj)
-        # self.out_proj = torch.nn.utils.spectral_norm(self.out_proj)
-
-    def forward(self, features, input_type="all", masked_tokens=None, concerned_tokens=None, **kwargs):
-        if input_type == "cls":
-            x = features[:, 0, :]  # take <s> token (equiv. to [CLS])
-        elif input_type == "all":
-            x = features
-        elif input_type == "mask":
-            x = features[masked_tokens, :] if masked_tokens is not None else features
-        elif input_type == "concern":
-            x = features[concerned_tokens, :] if concerned_tokens is not None else features
-        elif input_type == "union":
-            x = features[masked_tokens | concerned_tokens, :] if masked_tokens is not None and concerned_tokens is not None else features
-        else:
-            raise Exception
-        # x = features[:, 1:, :].mean(dim=1)
-        # x = self.layer_norm(x)
+    def forward(self, features, **kwargs):
+        x = features
         if self.head_type == "mlp":
             x = self.dropout(x)
             x = self.dense(x)
@@ -495,9 +541,11 @@ class RobertaClassificationHead(nn.Module):
             x = self.dense(x)
             x = self.activation_fn(x)
             inner_x = self.layer_norm(x)
-        x = self.dropout(x)
+        else:
+            inner_x = x
+        x = self.dropout(inner_x)
         x = self.out_proj(x)
-        return x, inner_x
+        return x
 
 
 class LM2ClassificationHead(nn.Module):
@@ -675,3 +723,57 @@ class FeedForwardNetwork(nn.Module):
         x = self.activation_dropout_module(x)
         x = self.fc2(x)
         return x
+
+
+
+
+
+class APC_Norm(nn.Module):
+    def __init__(self, affine=False):
+        super().__init__()
+        self.affine = affine
+        if self.affine == True:
+            self.alpha = torch.nn.Parameter(torch.Tensor([[[[1.0]]]]))
+            self.beta = torch.nn.Parameter(torch.Tensor([[[[0.0]]]]))
+
+    def forward(self, input):
+        output = self.apc(input)
+        if self.affine == True:
+            output = output * self.alpha + self.beta
+        return output
+
+    def apc(self, x):
+        "Perform average product correct, used for contact prediction."
+        a1 = x.sum(-1, keepdims=True)
+        a2 = x.sum(-2, keepdims=True)
+        a12 = x.sum((-1, -2), keepdims=True)
+
+        avg = a1 * a2
+        avg.div_(a12)  # in-place to reduce memory
+        normalized = x - avg.detach()
+
+        return normalized
+
+
+class ReductionLayer(nn.Module):
+    """
+    reduce multilayers to 1 layer by mean or max
+    """
+    def __init__(self, reduction_type="mean"):
+        super().__init__()
+        self.reduction_type = reduction_type
+        self.linear = nn.Linear(1, 1)
+        #alpha = torch.tensor([1.0], requires_grad=True)
+        #self.register_buffer("alpha", alpha)
+        #self.alpha.requires_grad_(True)
+
+    def forward(self, input):
+        if self.reduction_type == "mean":
+            output = input.mean(dim=1, keepdim=True)
+        elif self.reduction_type == "max":
+            output = input.max(dim=1, keepdim=True)[0]
+        output = output.permute(0, 2, 3, 1)
+        output = self.linear(output)
+        output = output.permute(0, 3, 1, 2)
+
+        return output

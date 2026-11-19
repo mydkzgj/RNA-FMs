@@ -7,10 +7,10 @@
 
 from torch import nn
 import torch
-from ..downstream import DownStreamModule
+from ..base import BaseHead
 
 
-class SeqLike_EleWise_Predictor(DownStreamModule):
+class SeqLike_EleWise_Predictor(BaseHead):
     """
     SeqLike_EleWise_Predictor refers to the model whose input is sequence-like. It involves one key:
     1.How to process seq-like embedding
@@ -97,7 +97,7 @@ class SeqLike_EleWise_Predictor(DownStreamModule):
             else:
                 raise Exception("Unknown Kmer fusion type: {}".format(self.kmer_fuse_type))
         elif self.pre_proj_type == "covid-hybrid":
-            from ..modules import COVID_Hybrid_Model
+            from ...layers.covid import COVID_Hybrid_Model
             self.pre_proj = COVID_Hybrid_Model(
                 self.pre_input_dim,
                 num_classes=num_classes,
@@ -118,7 +118,7 @@ class SeqLike_EleWise_Predictor(DownStreamModule):
         elif self.proj_type.startswith("mlp"):
             self.proj = self.create_mlp(self.input_dim, self.num_classes, self.input_dim, drop=main_dropout, head_type="mlp")
         elif self.proj_type == "covid1":
-            from ..modules import COVID_Model1
+            from ...layers.covid import COVID_Model1
             self.proj = COVID_Model1(self.input_dim, self.num_classes)
         elif self.proj_type == "none":
             self.proj = None

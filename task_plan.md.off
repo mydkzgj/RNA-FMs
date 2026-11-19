@@ -1,0 +1,25 @@
+# Backbone Fairseq-Style Refactor Plan
+
+## Goal
+Refactor `rnafm.models.backbones` toward a fairseq-style registry:
+- `backbones` contains registered backbone models.
+- Rename `backbones/zoo` to `backbones/esm` for the original ESM implementation.
+- Move BioFM out of `zoo` into `backbones/biofm.py`.
+- Add separate `register_model` and `register_model_architecture` registries.
+- Use architecture functions for model-specific defaults such as 12-layer RNA-FM and 33-layer CDS-FM.
+
+## Phases
+1. [complete] Map current imports, preload paths, and registry usage.
+2. [complete] Add fairseq-style registries while preserving existing backbone factory behavior.
+3. [complete] Move/rename modules and update imports.
+4. [complete] Rewrite BioFM loading to use model + architecture registries.
+5. [complete] Run compile and remote PyCharm verification.
+
+## Decisions
+- Prefer registered model classes inheriting `BaseBackbone` directly; avoid adding an extra `.model` wrapper layer for new work.
+- Preserve old public names where feasible to avoid breaking tutorials and pretrained loaders.
+- `BioFM` now directly inherits and registers as a backbone; `BioFMBackbone` was removed.
+
+## Errors Encountered
+| Error | Attempt | Resolution |
+|---|---|---|

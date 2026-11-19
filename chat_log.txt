@@ -1,0 +1,135 @@
+RNA-FMs Codex chat context log
+==============================
+
+Repository:
+- Local repo: /Users/chenjiayang/Projects/BioInformation/Public-GitRepo/RNA-FMs
+- User is refactoring the rnafm backbone package.
+- Goal: use a registry-backed factory pattern for backbones.
+
+Backbone refactor design decision:
+- Do not force every low-level zoo model implementation to inherit BaseBackbone.
+- Keep low-level model classes such as ProteinBertModel, ESM2, BioFM, MSATransformer as torch nn.Module model implementations.
+- Make registered wrapper/adapters inherit BaseBackbone(nn.Module).
+- Combined_Backbone should hold BaseBackbone wrapper instances in module_dict.
+
+Code changes already made locally:
+- rnafm/models/backbones/base.py
+  - Added BaseBackbone(nn.Module).
+  - Kept BackboneBase = BaseBackbone alias for compatibility.
+  - register_backbone now checks registered classes inherit BaseBackbone.
+  - Added ensure_backbone_args(model) to ensure args.layers, args.embed_dim, args.attention_heads, args.embedding_dim_scale, args.attention_dim_scale exist.
+  - BaseBackbone.__getattr__ proxies missing attributes to wrapped self.model.
+- rnafm/models/backbones/builder.py
+  - choose_backbone_base() now returns a wrapper instance.
+  - choose_backbone() uses backbone.alphabet and backbone.inputs.
+- rnafm/models/backbones/combined.py
+  - core_forward() now calls the wrapper instance directly: return backbone(input_token, **kwargs)
+- rnafm/models/backbones/zoo/rna_fm.py
+  - RNAFMBackbone, RNAFMUTRBackbone, RNAFM2Backbone inherit BaseBackbone.
+  - load() returns wrapper instances.
+- rnafm/models/backbones/zoo/biofm.py
+  - Kept low-level BioFM(nn.Module).
+  - Added BioFMBackbone(BaseBackbone).
+  - Registered BioFMBackbone for CDS-FM-* and biofm*.
+  - Supports CDS-FM-t24, CDS-FM-t24-dist, CDS-FM-t33, CDS-FM-t33-dist~version.
+- rnafm/models/backbones/zoo/__init__.py
+  - Imports biofm and rna_fm modules to trigger registration.
+- rnafm/models/builder.py
+  - load_param("overall") has an attempted compatibility mapping from old checkpoint keys to new .model. wrapper layer.
+
+Validation status:
+- Local compile check passed:
+  python3 -m compileall -q rnafm/models/backbones rnafm/models/builder.py
+- Local Python environment does not have torch, so full local import/runtime tests fail with:
+  ModuleNotFoundError: No module named 'torch'
+- Worktree was already dirty before edits. Do not reset or checkout user changes.
+
+PyCharm remote/deployment configuration discovered:
+- Deployment config: .idea/deployment.xml
+- Deployment server: CUHK-AIH-146-BioLM
+- Deployment remote root: /mnt/nas/chenjiayang/Projects/mRNA-FMs
+- Project SDK: BioLM(CUHK-AIH-146)
+- Remote Python interpreter:
+  /workspace/chenjiayang/.conda/envs/BioLM/bin/python
+- SSH:
+  user: chenjiayang
+  host: csegw.cse.cuhk.edu.hk
+  port: 2410
+- SSH was verified to work without password prompt:
+  ssh -p 2410 chenjiayang@csegw.cse.cuhk.edu.hk 'hostname && whoami && pwd'
+  Output:
+  pc210
+  chenjiayang
+  /workspace/chenjiayang
+- Remote Python verified:
+  /workspace/chenjiayang/.conda/envs/BioLM/bin/python
+  Python 3.10.16
+  torch 2.7.0+cu126
+
+Current PyCharm selected run configuration:
+- Read from .idea/workspace.xml RunManager selected.
+- selected: Python.Embedding-Extraction-CDS
+- run config name: Embedding-Extraction-CDS
+- local working directory:
+  $PROJECT_DIR$/tutorials/embedding-extraction
+- local script:
+  $PROJECT_DIR$/tutorials/embedding-extraction/Embedding-Extraction-CDS.py
+- parameters: empty
+- env:
+  PYTHONUNBUFFERED=1
+- When running outside PyCharm, add:
+  PYTHONPATH=/mnt/nas/chenjiayang/Projects/mRNA-FMs
+  This emulates PyCharm ADD_CONTENT_ROOTS / ADD_SOURCE_ROOTS so rnafm imports work from the tutorial subdirectory.
+
+Global Codex skill created:
+- Skill name: pycharm-remote-run
+- Skill files:
+  /Users/chenjiayang/.codex/skills/pycharm-remote-run/SKILL.md
+  /Users/chenjiayang/.codex/skills/pycharm-remote-run/agents/openai.yaml
+  /Users/chenjiayang/.codex/skills/pycharm-remote-run/scripts/pycharm_remote_run.py
+- Purpose:
+  Dynamically read current PyCharm selected Python run config, deployment mapping, remote SDK, and SSH config, then optionally sync and run remotely.
+- Run from a repo or subdirectory:
+  python3 /Users/chenjiayang/.codex/skills/pycharm-remote-run/scripts/pycharm_remote_run.py --show
+  python3 /Users/chenjiayang/.codex/skills/pycharm-remote-run/scripts/pycharm_remote_run.py --run
+  python3 /Users/chenjiayang/.codex/skills/pycharm-remote-run/scripts/pycharm_remote_run.py --sync --run
+  python3 /Users/chenjiayang/.codex/skills/pycharm-remote-run/scripts/pycharm_remote_run.py --sync --run --dry-run
+- User requested this script live under the skill, not in every repo.
+- It was initially created in repo tools/pycharm_remote_run.py, then moved to the skill scripts directory and removed from repo.
+
+Remote run results:
+- Running current selected config without sync succeeded after adding PYTHONPATH:
+  It loaded CDS-FM checkpoint, printed an embedding tensor, printed 1, and exited 0.
+- Running with sync:
+  python3 /Users/chenjiayang/.codex/skills/pycharm-remote-run/scripts/pycharm_remote_run.py --sync --run
+  synced local changes to /mnt/nas/chenjiayang/Projects/mRNA-FMs, then failed remotely.
+- rsync emitted warnings:
+  cannot delete non-empty directory: fm/model
+  cannot delete non-empty directory: fm/downstream/...
+  This indicates old remote deployment leftovers. It was not the Python failure cause.
+- Python failure after sync:
+  NameError: name 'nn' is not defined
+  Remote file:
+  /mnt/nas/chenjiayang/Projects/mRNA-FMs/rnafm/models/layers/moe.py, line 2
+  Local corresponding file:
+  rnafm/models/layers/moe.py
+  Cause:
+  class Expert(nn.Module): appears before importing nn. Likely fix is adding:
+  from torch import nn
+  or:
+  import torch.nn as nn
+
+planning-with-files skill:
+- User asked if planning-with-files installed successfully.
+- It exists on disk:
+  /Users/chenjiayang/.codex/skills/planning-with-files/SKILL.md
+- Directory includes scripts, templates, references.
+- However, it was not listed in the current session's Available skills at session start, so it may require a new Codex session/restart to appear as an available skill.
+
+Operational notes for next conversation:
+- If user asks to remote run/test/debug according to PyCharm current config, use pycharm-remote-run skill and run:
+  python3 /Users/chenjiayang/.codex/skills/pycharm-remote-run/scripts/pycharm_remote_run.py --show
+  then usually:
+  python3 /Users/chenjiayang/.codex/skills/pycharm-remote-run/scripts/pycharm_remote_run.py --sync --run
+- If continuing the failed remote test, first inspect/fix rnafm/models/layers/moe.py missing nn import, then sync/run again.
+- Avoid destructive git commands. The worktree was already dirty and contains many user/untracked changes.

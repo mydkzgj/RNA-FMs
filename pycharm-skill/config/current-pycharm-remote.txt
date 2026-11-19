@@ -1,0 +1,12 @@
+project_root=/Users/chenjiayang/Projects/BioInformation/Public-GitRepo/RNA-FMs
+selected=Python.Secondary-Structure-Prediction
+run_config=Secondary-Structure-Prediction
+local_workdir=/Users/chenjiayang/Projects/BioInformation/Public-GitRepo/RNA-FMs/tutorials/secondary-structure-prediction
+local_script=/Users/chenjiayang/Projects/BioInformation/Public-GitRepo/RNA-FMs/tutorials/secondary-structure-prediction/Secondary-Structure-Prediction.py
+parameters=''
+deployment_server=CUHK-AIH-146-BioLM
+remote_root=/mnt/nas/chenjiayang/Projects/mRNA-FMs
+sdk=BioLM(CUHK-AIH-146)
+interpreter=/workspace/chenjiayang/.conda/envs/BioLM/bin/python
+ssh=chenjiayang@cuhk-146-Jump -p 2410
+remote_command=cd /mnt/nas/chenjiayang/Projects/mRNA-FMs/tutorials/secondary-structure-prediction && PYTHONPATH=/mnt/nas/chenjiayang/Projects/mRNA-FMs PYTHONUNBUFFERED=1 /workspace/chenjiayang/.conda/envs/BioLM/bin/python /mnt/nas/chenjiayang/Projects/mRNA-FMs/tutorials/secondary-structure-prediction/Secondary-Structure-Prediction.py

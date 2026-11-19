@@ -1,0 +1,17 @@
+# Backbone Refactor Progress
+
+## 2026-05-14
+- Started fairseq-style backbone refactor.
+- Created plan files for tracking cross-file changes.
+- Mapped the main `zoo` import sites and pretrained loading entry points.
+- Added `register_model` and `register_model_architecture` registries in `backbones/base.py`.
+- Moved low-level ESM implementation into `backbones/esm`.
+- Moved BioFM and RNA-FM wrappers to top-level `backbones/biofm.py` and `backbones/rna_fm.py`.
+- Rewrote BioFM backbone loading to dispatch through registered architecture functions.
+- Local compile check passed for `rnafm/models/backbones` and `rnafm/models/pretrained.py`.
+- Added RNA-FM architecture registration for `RNA-FM` 12-layer, `RNA-FM-UTR`, and `RNA-FM-2` 24-layer loaders.
+- Remote PyCharm `Embedding-Extraction` config passed with `Embeddings match (atol=1e-5): True`.
+- Remote registry smoke test passed for RNA-FM and CDS-FM architecture names.
+- Removed `BackboneBase` alias from `base.py`.
+- Changed `BioFM` to inherit `BaseBackbone` directly and removed `BioFMBackbone`.
+- Verified remotely that BioFM/CDS-FM registry entries now resolve to `BioFM -> BaseBackbone`.

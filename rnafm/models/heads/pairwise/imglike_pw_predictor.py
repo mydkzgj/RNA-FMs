@@ -7,16 +7,43 @@
 
 from torch import nn
 import torch
-from ..downstream import DownStreamModule
+from ..base import BaseHead
+from rnafm.models.heads import (
+    acquire_default_args,
+    register_head,
+    register_head_architecture,
+    normalize_head_config,
+)
 
 
-class ImageLike_PairWise_Predictor(DownStreamModule):
+@register_head("ImageLike-Pairwise", "ImageLike-PairWise", "Img-PW")
+class ImageLike_PairWise_Predictor(BaseHead):
     """
     ImageLikePredictor refers to the model whose input is image-like. It involves two keys:
     1.How to initialize the image-like input: pairwise concat embedding or concat with extra feature maps
     2.How to process image, actually with CNN.
     therefore, we should specify 'initialization' and 'processing' options in the calling name.
     """
+
+    @staticmethod
+    def add_args(parser):
+        BaseHead.add_common_args(parser, default_type="pairwise")
+        # img-like architecture-specific fields
+        parser.add_argument("--pre-embed-proj-type", dest="pre_embed_proj_type", default="pwc")
+        parser.add_argument("--pre-atten-proj-type", dest="pre_atten_proj_type", default="none")
+        parser.add_argument("--proj-type", dest="proj_type", default="linear")
+        parser.add_argument("--post-proj-type", dest="post_proj_type", default="none")
+        parser.add_argument("--num-classes", dest="num_classes", type=int, default=2)
+        parser.add_argument("--legacy-upper-symmetric", action="store_true", default=False)
+
+    @classmethod
+    def acquire_default_args(cls, parser=None, arch_config=None, overrides=None):
+        return acquire_default_args(
+            cls,
+            parser=parser,
+            arch_config=arch_config,
+            overrides=overrides,
+        )
 
     def __init__(self, downstream_args, backbone_args, backbone_alphabet, backbone_inputmap,
                  pre_embed_proj_type="pwc", pre_atten_proj_type="apc",
@@ -233,9 +260,15 @@ class ImageLike_PairWise_Predictor(DownStreamModule):
             output = fused_pw_input
 
         if self.symmetric == True:
-            # reverse and add
-            output = (output + output.permute(0, 1, 3, 2)) / 2
-            output = torch.squeeze(output, dim=1)
+            if getattr(self, "legacy_upper_symmetric", False):
+                upper_triangular_output = torch.triu(output)
+                lower_triangular_output = torch.triu(output, diagonal=1).permute(0, 1, 3, 2)
+                output = upper_triangular_output + lower_triangular_output
+                output = torch.squeeze(output, dim=1)
+            else:
+                # reverse and add
+                output = (output + output.permute(0, 1, 3, 2)) / 2
+                output = torch.squeeze(output, dim=1)
 
             # max
             # output = torch.max(output, output.permute(0, 1, 3, 2))
@@ -254,8 +287,42 @@ class ImageLike_PairWise_Predictor(DownStreamModule):
 
         return output   # B, (C), L, L
 
+    _SPEC_FIELDS = ("pre_embed_proj_type", "pre_atten_proj_type", "proj_type", "post_proj_type", "num_classes")
+
+    @staticmethod
+    def _canonical_name(spec):
+        """Pack the structured spec back into the legacy name string (used as the
+        module alias / dict key; keeps model keys + legacy remap stable)."""
+        return "img-like_{pre_embed_proj_type}_{pre_atten_proj_type}_{proj_type}_{post_proj_type}_{num_classes}".format(**spec)
+
+    @classmethod
+    def build_head(cls, head_name, downstream_args, backbone_args, backbone_alphabet, backbone_inputmap):
+        downstream_args = normalize_head_config(downstream_args, backbone_args)
+        name = downstream_args.get("name")
+        if name:
+            # config-sugar form: architecture packed in the name string -> parse it
+            spec_name = name.split(":", 1)[0]
+            target = name.split(":", 1)[1] if ":" in name else (downstream_args.get("target") or "target")
+            _, *vals = spec_name.split("_")
+            spec = dict(zip(cls._SPEC_FIELDS, vals))
+            spec["num_classes"] = int(spec["num_classes"])
+        else:
+            # preferred form: structured fields are the source of truth
+            spec = {f: downstream_args.get(f) for f in cls._SPEC_FIELDS}
+            spec["num_classes"] = int(spec["num_classes"])
+            target = downstream_args.get("target") or "target"
+        # derive the canonical alias <packed>:<target> (in-memory key; native head
+        # files no longer embed it, but model keys + legacy remap rely on it)
+        downstream_args["name"] = cls._canonical_name(spec) + ":" + target
+        module = cls(downstream_args, backbone_args, backbone_alphabet, backbone_inputmap, **spec)
+        module.downstream_arch_args = downstream_args
+        if downstream_args.get("legacy_upper_symmetric", False):
+            module.legacy_upper_symmetric = True
+        return module
+
     @classmethod
     def create_module_with_name(cls, module_name, downstream_args, backbone_args, backbone_alphabet, backbone_inputmap):
+        # legacy name-string path (used by the old Baseline via choose_pairwise_predictor)
         _, pre_embed_proj_type, pre_atten_proj_type, proj_type, post_proj_type, num_class = module_name.split("_")
         num_class = int(num_class)
         module = cls(downstream_args, backbone_args, backbone_alphabet, backbone_inputmap,
@@ -263,3 +330,27 @@ class ImageLike_PairWise_Predictor(DownStreamModule):
                      proj_type=proj_type, post_proj_type=post_proj_type, num_classes=num_class)
         return module
 
+
+# arch name = the downstream field of the ckpt file name (backbone-agnostic):
+# file <backbone>_<arch>_<data>.pt -> field 2 is the arch. One arch ("RNA-SS-Predictor")
+# serves every backbone (input dims derived at build time) and every dataset
+# (PDB-All / PDB-TR1 / RNAStralign / bpRNA -> weights only).
+@register_head_architecture("Img-PW", "RNA-SS-Predictor")
+def ss_predictor(args):
+    # structured architecture spec (no packed name string; alias derived from these)
+    args.target = "r-ss"
+    args.pre_embed_proj_type = "pwc"
+    args.pre_atten_proj_type = "none"
+    args.proj_type = "resnet"
+    args.post_proj_type = "none"
+    args.num_classes = 1
+    args.type = "pairwise"
+    args.need_token = True
+    args.need_logit = False
+    args.need_embedding = [-1]
+    args.need_attention = []
+    args.need_extrafeat = []
+    args.pre_reduction = ["embed:128"]
+    args.pre_normalization = []
+    args.dropout = []
+    args.legacy_upper_symmetric = True

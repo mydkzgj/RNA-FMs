@@ -8,7 +8,7 @@
 # from redevelop.model.seqwise_predictor.back.ribozyme_predictor import *
 from .veclike_sw_predictor import *
 from .seqlike_sw_predictor import *
-from ..downstream import EnsembleDownstreamStreamModule
+from ..base import EnsembleDownstreamStreamModule
 
 def choose_seqwise_predictor(seqwise_predictor_name, downstream_args, backbone_args, backbone_alphabet, backbone_inputmap):
     if "#ensemble-" in seqwise_predictor_name:

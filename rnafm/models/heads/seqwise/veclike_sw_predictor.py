@@ -7,9 +7,9 @@
 
 from torch import nn
 import torch
-from ..downstream import DownStreamModule
+from ..base import BaseHead
 
-class VectorLike_SeqWise_Predictor(DownStreamModule):
+class VectorLike_SeqWise_Predictor(BaseHead):
     """
     VectorLike_Predictor refers to the model whose input is vector-like. It involves two keys:
     1.How to initialize the vector-like input (how to pick or fuse specific embedding): bos, eos, mean1, mean2

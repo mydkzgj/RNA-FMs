@@ -7,10 +7,18 @@
 
 from torch import nn
 import torch
-from ..downstream import DownStreamModule
-from ..modules import CompactLayerNorm, SeqwiseEmbedding
+from ..base import BaseHead, EnsembleDownstreamStreamModule
+from ...layers.compact_transformer import CompactLayerNorm, SeqwiseEmbedding
+from rnafm.models.heads import (
+    acquire_default_args,
+    register_head,
+    register_head_architecture,
+    normalize_head_config,
+)
 
-class SeqLike_SeqWise_Predictor(DownStreamModule):
+
+@register_head("SeqLike-SeqWise", "seq-like")
+class SeqLike_SeqWise_Predictor(BaseHead):
     """
     SeqLike_EleWise_Predictor refers to the model whose input is sequence-like. It involves one key:
     1.How to process seq-like embedding
@@ -202,16 +210,17 @@ class SeqLike_SeqWise_Predictor(DownStreamModule):
                         #     (tokens == 6) | (tokens == alphabet.cls_idx),
                         #     (tokens == 7) | (tokens == alphabet.cls_idx),
                         # ], dim=1)
-                        # 3.2
-                        atten_mask = torch.stack([
-                            tokens != alphabet.padding_idx,
-                            # (tokens == 5) | (tokens == 6) | (tokens == alphabet.cls_idx),
-                            # (tokens == 5) | (tokens == 7) | (tokens == alphabet.cls_idx),
-                            # (tokens == 6) | (tokens == 7) | (tokens == alphabet.cls_idx),
-                            (tokens == 5) | (tokens == alphabet.cls_idx),
-                            (tokens == 6) | (tokens == alphabet.cls_idx),
-                            (tokens == 7) | (tokens == alphabet.cls_idx),
-                        ], dim=1)
+                        # The released mRNA-FMs heads were trained/evaluated with the plain
+                        # padding mask (their combination was named "mRNA-a", which bypassed
+                        # this special branch). Use the same simple mask to reproduce them
+                        # exactly; the stacked region-masks below were an experimental variant.
+                        atten_mask = tokens != alphabet.padding_idx
+                        # atten_mask = torch.stack([
+                        #     tokens != alphabet.padding_idx,
+                        #     (tokens == 5) | (tokens == alphabet.cls_idx),
+                        #     (tokens == 6) | (tokens == alphabet.cls_idx),
+                        #     (tokens == 7) | (tokens == alphabet.cls_idx),
+                        # ], dim=1)
                         # version 4
                         # if "amask" in inputs:
                         #     atten_mask = torch.stack([
@@ -281,6 +290,61 @@ class SeqLike_SeqWise_Predictor(DownStreamModule):
         else:
             return output   # B, (C), L, L
 
+    _SPEC_FIELDS = ("pre_proj_type", "proj_type", "post_proj_type", "num_classes")
+
+    @staticmethod
+    def add_args(parser):
+        BaseHead.add_common_args(parser, default_type="seqwise")
+        # seq-like architecture-specific fields
+        parser.add_argument("--pre-proj-type", dest="pre_proj_type", default="ctl")
+        parser.add_argument("--proj-type", dest="proj_type", default="linear")
+        parser.add_argument("--post-proj-type", dest="post_proj_type", default="none")
+        parser.add_argument("--num-classes", dest="num_classes", type=int, default=2)
+        parser.add_argument("--num-folds", dest="num_folds", type=int, default=1)  # k-fold ensemble
+
+    @classmethod
+    def acquire_default_args(cls, parser=None, arch_config=None, overrides=None):
+        return acquire_default_args(cls, parser=parser, arch_config=arch_config, overrides=overrides)
+
+    @staticmethod
+    def _canonical_name(spec):
+        return "seq-like_{pre_proj_type}_{proj_type}_{post_proj_type}_{num_classes}".format(**spec)
+
+    @classmethod
+    def build_head(cls, head_name, downstream_args, backbone_args, backbone_alphabet, backbone_inputmap):
+        downstream_args = normalize_head_config(downstream_args, backbone_args)
+        num_folds = int(downstream_args.get("num_folds", 1) or 1)
+        name = downstream_args.get("name")
+        if name:
+            # config-sugar: architecture packed in the name (may carry #ensemble-N)
+            core = name.split(":", 1)[0]
+            target = name.split(":", 1)[1] if ":" in name else (downstream_args.get("target") or "target")
+            if "#ensemble-" in core:
+                core, nf = core.split("#ensemble-")
+                num_folds = int(nf)
+            _, *vals = core.split("_")
+            spec = dict(zip(cls._SPEC_FIELDS, vals))
+            spec["num_classes"] = int(spec["num_classes"])
+        else:
+            # preferred: structured fields are the source of truth
+            spec = {f: downstream_args.get(f) for f in cls._SPEC_FIELDS}
+            spec["num_classes"] = int(spec["num_classes"])
+            target = downstream_args.get("target") or "target"
+        ens = "#ensemble-{}".format(num_folds) if num_folds > 1 else ""
+        downstream_args["name"] = cls._canonical_name(spec) + ens + ":" + target
+        if num_folds > 1:
+            folds = {
+                str(i): cls(downstream_args, backbone_args, backbone_alphabet, backbone_inputmap, **spec)
+                for i in range(num_folds)
+            }
+            module = EnsembleDownstreamStreamModule(
+                folds, downstream_args, backbone_args, backbone_alphabet, backbone_inputmap
+            )
+        else:
+            module = cls(downstream_args, backbone_args, backbone_alphabet, backbone_inputmap, **spec)
+        module.downstream_arch_args = downstream_args
+        return module
+
     @classmethod
     def create_module_with_name(cls, module_name, downstream_args, backbone_args, backbone_alphabet, backbone_inputmap):
         try:
@@ -293,5 +357,89 @@ class SeqLike_SeqWise_Predictor(DownStreamModule):
                      pre_proj_type=pre_proj_type, proj_type=proj_type, post_proj_type=post_proj_type,
                      num_classes=num_class)
         return module
+
+
+# ---------------------------------------------------------------------------
+# CDS-FM mRNA-expression heads (ctl compact-attention + k-fold ensemble).
+# arch name = ckpt file's <arch> field; one config per role, differing in
+# target + ensemble fold count. need_embedding=[-1] (last layer, 1280).
+# ---------------------------------------------------------------------------
+@register_head_architecture("SeqLike-SeqWise", "mRNA-Expression-Classifier")
+def expression_classifier(args):
+    args.target = "pe-cls"
+    args.pre_proj_type = "ctl-s"
+    args.proj_type = "none"
+    args.post_proj_type = "none"
+    args.num_classes = 1
+    args.num_folds = 10
+    args.type = "seqwise"
+    args.need_token = True
+    args.need_logit = False
+    args.need_embedding = [-1]
+    args.need_attention = []
+    args.need_extrafeat = []
+    args.pre_reduction = []
+    args.pre_normalization = []
+    args.dropout = []
+
+
+@register_head_architecture("SeqLike-SeqWise", "mRNA-Expression-Regressor")
+def expression_regressor(args):
+    expression_classifier(args)
+    args.target = "pe"
+
+
+@register_head_architecture("SeqLike-SeqWise", "mRNA-Expression-Ranker")
+def expression_ranker(args):
+    expression_classifier(args)
+    args.num_folds = 20
+
+
+# mRNA-FMs (combined backbone) degradation / ribosome-load heads -- same seq-like ctl
+# ensemble arch as Expression; only the target differs (input dim auto-derived = 2560).
+@register_head_architecture("SeqLike-SeqWise", "mRNA-Deg-Cell-Predictor")
+def deg_cell_predictor(args):
+    expression_classifier(args)
+    args.target = "r-deg-cell"
+
+
+@register_head_architecture("SeqLike-SeqWise", "mRNA-Deg-Solu-Predictor")
+def deg_solu_predictor(args):
+    expression_classifier(args)
+    args.target = "r-deg-solu"
+
+
+@register_head_architecture("SeqLike-SeqWise", "mRNA-RBL-Cell-Predictor")
+def rbl_cell_predictor(args):
+    expression_classifier(args)
+    args.target = "r-rbl-cell"
+
+
+# ---------------------------------------------------------------------------
+# CDS-FM iCodon mRNA-stability head (r-mrs). Differs from the expression heads:
+#   * SINGLE model (no cross-fold ensemble; num_folds=1)
+#   * ctl-m  = compact-attention with a *multiple*-layer FFN
+#   * sample-level extra features (species/cell_type/datatype + utr/cds len),
+#     fused at the cls position via seqwise_embed. arch name matches the
+#     reference DOWNSTREAM_NAME "seq-like_ctl-m_none_none_1:r-mrs".
+# ---------------------------------------------------------------------------
+@register_head_architecture("SeqLike-SeqWise", "mRNA-Stability-Predictor")
+def stability_predictor(args):
+    args.target = "r-mrs"
+    args.pre_proj_type = "ctl-m"
+    args.proj_type = "none"
+    args.post_proj_type = "none"
+    args.num_classes = 1
+    args.num_folds = 1
+    args.type = "seqwise"
+    args.need_token = True
+    args.need_logit = False
+    args.need_embedding = [-1]
+    args.need_attention = []
+    args.need_extrafeat = ["species:S4", "cell_type:S6", "datatype:S4",
+                           "utrlenlog:S1", "cdslenlog:S1"]
+    args.pre_reduction = []
+    args.pre_normalization = []
+    args.dropout = []
 
 
