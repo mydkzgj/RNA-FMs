@@ -7,7 +7,7 @@ get raw embeddings with `build_backbone(name)`.
 
 | folder | model(s) | tasks |
 |---|---|---|
-| [`CDS-FM/`](CDS-FM/)     | `build_model("cds-fm", ...)` / `build_backbone("CDS-FM")` | mRNA expression (regression + classification), stability (iCodon), **attention-guided CDS optimization**, CDS embeddings — all with CTL interpretability |
+| [`CDS-FM/`](CDS-FM/)     | `build_model("cds-fm", ...)` / `build_backbone("CDS-FM")` | mRNA expression (regression + classification), stability (iCodon), **attention-guided CDS optimization** (free or synonymous-only), CDS embeddings — all with CTL interpretability |
 | [`RNA-FM/`](RNA-FM/)     | `build_model("rna-fm", ...)` / `build_backbone("RNA-FM")` | RNA secondary structure, ncRNA embeddings, RNA family clustering, 5'UTR function (MRL) — the last two migrated from the original RNA-FM tutorials |
 | [`mRNA-FMs/`](mRNA-FMs/) | `build_model("mrna-fm", ...)`                             | mRNA degradation (cell / in-solution), ribosome load — the combined 5'UTR + CDS + 3'UTR backbone, with CTL interpretability |
 | [`ESM/`](ESM/)           | `build_model("esm-2" / "esm-2-3b" / "esm-1b", ...)`       | protein residue contacts |

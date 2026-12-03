@@ -52,7 +52,7 @@ print(f"input mRNA : {name}  ({len(cds)} nt, {len(cds) // 3} codons)")
 print(f"  features : species={row['species']}  cell_type={row['cell_type']}  datatype={row['datatype']}")
 
 # 3. OUTPUT (+ interpretation).
-pred, attenweight, attribution, extra = model.attribute(cds, name=name, **features)
+pred, attenweight, attribution, extra = model.attribute(cds, name=name, features=features)
 top = [(i, round(attribution[i].item(), 4)) for i in sorted(attribution.abs().topk(5).indices.tolist())]
 print(f"\npredicted stability (r-mrs): {pred:+.4f}")
 print(f"top codons by |attribution|: {top}")

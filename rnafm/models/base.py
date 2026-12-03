@@ -153,7 +153,8 @@ class BaseModel(nn.Module):
     def predict(self, sequence, *, target=None, name="seq", **kw):
         """Score ``sequence`` with this model's head -- step 1, **prediction**.
 
-        Returns a float for a single sequence, else an ``(N,)`` array.
+        Returns a float for a single sequence, else an ``(N,)`` array. Pass
+        ``features={...}`` for the heads that consume sample-level inputs (iCodon).
         """
         from .workflow.prediction import score_sequences
         tokens = (sequence["token"] if isinstance(sequence, dict)
@@ -164,17 +165,18 @@ class BaseModel(nn.Module):
                                     name=name, **kw)
         return float(scores[0]) if isinstance(sequence, str) else scores
 
-    def attribute(self, sequence, *, target=None, name="seq", **features):
+    def attribute(self, sequence, *, target=None, name="seq", features=None):
         """Explain the score of ``sequence`` -- step 2, **attribution**.
 
         Returns ``(prediction, attenweight, attribution, extra)``. Needs a forward *and*
         a backward pass; for the attention weight alone use
         :func:`~rnafm.models.workflow.attribution.position_weights`.
 
-        Any extra keyword argument is passed through as a sample-level input feature, for
-        the heads that consume them::
+        ``features`` carries the sample-level inputs some heads consume, the same dict
+        :meth:`predict` and :meth:`optimize` take::
 
-            model.attribute(cds, species=onehot(...), cdslenlog=torch.tensor([[2.7]]))
+            context = {"species": onehot("human", SPECIES), ...}
+            model.attribute(cds, features=context)
         """
         from .workflow.attribution import interpret_ctl
         inputs = self._inputs(sequence, name=name)
@@ -186,6 +188,10 @@ class BaseModel(nn.Module):
         """Search for a higher-scoring variant of ``sequence`` -- step 3,
         **optimization**. Returns a
         :class:`~rnafm.models.workflow.optimization.Trajectory`.
+
+        Takes the same keywords as
+        :func:`~rnafm.models.workflow.optimization.optimize` -- ``rounds``, ``guide``,
+        ``vocab``, ``direction``, ``features`` and the rest.
         """
         from .workflow.optimization import optimize as _optimize
         return _optimize(self, self._require_alphabet(), sequence,
