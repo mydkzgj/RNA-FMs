@@ -11,11 +11,62 @@ come from `build_backbone("CDS-FM")`.
 | `mRNA-Stability_iCodon.py`                | `build_model("cds-fm", heads="mRNA-Stability-Predictor")`   | `r-mrs` (stability)     | per-**component** bars (seq + sample features) |
 | `mRNA-Expression-Optimization_MPEPE.py`   | `build_model("cds-fm", heads="mRNA-Expression-Ranker")`     | a **trajectory** of improving variants | trajectory curves (guided vs random) |
 | `mRNA-Stability-Optimization_iCodon.py`   | `build_model("cds-fm", heads="mRNA-Stability-Predictor")`   | **trajectories** per species / assay context, both directions | trajectory curves (4 contexts vs published) |
+| `mRNA-Expression-Motif_mRFP.py`           | `build_model("cds-fm", heads="mRNA-Expression-Regressor")`  | a **weighted motif** over a cohort of sequences | sequence logo (y = attribution, not bits) |
 | `mRNA-Embedding-Extraction.py`            | `build_backbone("CDS-FM")`                                  | per-codon + pooled embeddings (1280-d) | — |
 
 ```bash
 PYTHONPATH=<repo-root> python tutorials/CDS-FM/mRNA-Expression-Regression_mRFP.py
 ```
+
+## Motifs (attribution over a *cohort*)
+
+`model.attribute(cds)` explains one sequence. `model.motif(sequences, region=...)` —
+over `rnafm.models.workflow.motif` — folds the same attribution over a whole set:
+
+```bash
+PYTHONPATH=<repo-root> python tutorials/CDS-FM/mRNA-Expression-Motif_mRFP.py
+PYTHONPATH=<repo-root> python tutorials/CDS-FM/mRNA-Expression-Motif_mRFP.py --limit 40   # quick smoke run
+```
+
+Per position, each sequence's attribution is placed on the base it actually carries and
+averaged over the **whole** cohort, so a cell is `freq(base) × mean(attribution | carriers)`
+— a rare-but-rewarded base reads smaller than its effect on any one sequence, by design.
+
+**The y-axis is attribution, not information.** This is not a PWM: letter heights are in
+the head's own units, they are signed (a letter below the axis is a base the head
+penalises), and columns do not sum to a constant.
+
+The example cohort is the mRFP expression test set — 626 synonymous variants of one
+protein, 678 nt, designed as high-CAI (307) and low-CAI (319) at matched GC content
+(0.502 vs 0.504). H/L is the *design* class, not a measurement, but it tracks the wet lab:
+mean measured expression 37,044 against 19,994.
+Being synonymous variants, only third codon bases differ, so the published window is the
+first 30 nt and the script prints which of its positions actually vary before drawing
+anything. `examples/mRNA-Expression-Motif_mRFP_reference-motif.csv` holds the published
+matrices for both cohorts, built from the reference engine's own attribution dump, and
+section 4 checks against them.
+
+Two separate things are verified, and they are verified to different tolerances. The
+motif **arithmetic** is bit-for-bit: fed the published attribution dump, `weighted_motif()`
+reproduces the figure scripts' own matrices exactly — `0.0e+00` on five of the six
+model × cohort combinations and `8.7e-19` (summation order) on the sixth, across
+CDS-FM, CodonBERT and RNA-FM. The **attribution** underneath is a separate fp32 backward
+pass and agrees with the dump to `1.3e-07` per codon at correlation `1.00000`; averaged
+over a few hundred sequences most of that cancels, so the end-to-end check in section 4
+lands at `5.49e-09` (H) and `6.71e-09` (L) — near zero, but not at it, and the script
+prints the number rather than asserting equality.
+
+The figure is three tracks sharing one x axis: **attention** (where the head looks),
+**attribution** per position (the row sum of the matrix — what the logo's letters come to
+once the rewarded and penalised bases cancel, which a stacked logo cannot show), and the
+logo itself. Each gets its own panel rather than a second y axis on the logo: two scales
+in one frame put one of the zeros in the wrong place, and a near-zero attention then draws
+below the logo baseline and reads as a negative weight, which attention never is.
+
+`frequency_motif()` is the same fold with the attribution set to 1 — a plain PWM, there
+so you can see what the attribution adds over base composition. `score_with_motif()`
+scores a new sequence against a frequency matrix (`log_odds` by default). The logo needs
+`logomaker`; without it the matrices still print and are written to `.csv`.
 
 ## Optimization (prediction → attribution → **optimization**)
 
