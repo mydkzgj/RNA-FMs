@@ -66,7 +66,7 @@ cds2protein = {
     "GUU": "V",
     "CUU": "L",
     "UAC": "Y",
-    "ACU": "I",
+    "ACU": "T",
     "CCC": "P",
     "UCA": "S",
     "GUC": "V",
