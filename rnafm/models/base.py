@@ -184,6 +184,36 @@ class BaseModel(nn.Module):
             inputs = {**inputs, **features}
         return interpret_ctl(self, self._resolve_target(target), inputs)
 
+    def motif(self, sequences, *, target=None, name="seq", features=None,
+              region=None, signed=True, reduce="mean"):
+        """Attribution-weighted motif over a *set* of sequences -- step 2 read across a
+        cohort instead of one sequence.
+
+        Returns ``(matrix, attention)``: the ``(L, 4)`` matrix
+        :func:`~rnafm.models.workflow.motif.weighted_motif` builds, in ``A, C, G, U``
+        column order, and the cohort-mean attention weight over the same region, which
+        :func:`~rnafm.models.workflow.motif.plot_motif_logo` takes as its ``attention=``
+        overlay. One forward *and* backward pass per sequence, so this costs
+        ``len(sequences)`` times a single :meth:`attribute` call.
+
+        ``features`` is shared by the whole cohort, as the sample-level context is in the
+        heads that read one (iCodon).
+        """
+        from .workflow.motif import cohort_attention, weighted_motif
+        sequences = [sequences] if isinstance(sequences, str) else list(sequences)
+        per_codon = self._k_mer() == 3
+        attributions, weights = [], []
+        for index, sequence in enumerate(sequences):
+            _, attenweight, attribution, _ = self.attribute(
+                sequence, target=target, name=f"{name}{index}", features=features)
+            attributions.append(attribution)
+            weights.append(attenweight)
+        matrix = weighted_motif(sequences, attributions, region=region,
+                                per_codon=per_codon, signed=signed, reduce=reduce)
+        attention = cohort_attention(sequences, weights, region=region,
+                                     per_codon=per_codon)
+        return matrix, attention
+
     def optimize(self, sequence, *, target=None, **kw):
         """Search for a higher-scoring variant of ``sequence`` -- step 3,
         **optimization**. Returns a
