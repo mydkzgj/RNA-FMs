@@ -8,10 +8,17 @@ import os
 from argparse import ArgumentParser, Namespace
 from torch import nn
 
-new_model_address = "/mnt/nas/chenjiayang/.cache"
-os.environ['TORCH_HOME'] = new_model_address
-os.environ['ENV_XDG_CACHE_HOME'] = new_model_address
-os.environ['XDG_CACHE_HOME'] = new_model_address
+# A shared cache on one lab machine, used when it is actually mounted. This used to be
+# set unconditionally, which pointed every download -- huggingface_hub's cache and
+# torch.hub's alike -- at a path that exists nowhere else: off that machine the first
+# fetch died inside os.makedirs with "[Errno 30] Read-only file system: '/mnt'", saying
+# nothing about weights. Guarded, everyone else keeps the ordinary defaults
+# (~/.cache/huggingface, ~/.cache/torch). ENV_XDG_CACHE_HOME went with it -- nothing
+# reads that name.
+_SHARED_CACHE = "/mnt/nas/chenjiayang/.cache"
+if os.path.isdir(_SHARED_CACHE) and os.access(_SHARED_CACHE, os.W_OK):
+    os.environ['TORCH_HOME'] = _SHARED_CACHE
+    os.environ['XDG_CACHE_HOME'] = _SHARED_CACHE
 
 
 def ensure_backbone_args(model):

@@ -1,15 +1,16 @@
 # encoding: utf-8
-"""HuggingFace helpers for loading checkpoints from the (currently private) repo.
+"""HuggingFace token lookup for the checkpoint loaders.
 
-The one function here, ``resolve_hf_token``, exists only because the checkpoint repo
-``mydkzgj/RNA-FMs`` is **private** and rnafm overrides ``XDG_CACHE_HOME`` at import
-(which moves huggingface_hub's ``HF_HOME`` -- hence its token path -- away from where
-``huggingface-cli login`` wrote the token, so ``get_token()`` can return None even when
-the user is logged in).
+``mydkzgj/RNA-FMs`` is public, so **no token is required** to download anything: every
+caller here works fine with ``None``, which is what this returns when it finds nothing.
+A token only raises the Hub's rate limits.
 
->>> Once the checkpoint repo is made PUBLIC, this whole module can be deleted and the
->>> ``token=`` plumbing dropped from the loaders -- ``hf_hub_download(repo, path)`` needs
->>> no token for a public repo.
+It is still looked up by hand rather than left to ``get_token()`` alone, because
+``rnafm.models.backbones.base`` may redirect ``XDG_CACHE_HOME`` at import. That moves
+huggingface_hub's ``HF_HOME``, and with it the token path, away from where
+``huggingface-cli login`` wrote the token -- so ``get_token()`` can return None for a
+user who is in fact logged in, and they would silently fall back to anonymous
+(rate-limited) downloads.
 """
 import os
 
