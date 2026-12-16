@@ -43,18 +43,9 @@ mean measured expression 37,044 against 19,994.
 Being synonymous variants, only third codon bases differ, so the published window is the
 first 30 nt and the script prints which of its positions actually vary before drawing
 anything. `examples/mRNA-Expression-Motif_mRFP_reference-motif.csv` holds the published
-matrices for both cohorts, built from the reference engine's own attribution dump, and
-section 4 checks against them.
-
-Two separate things are verified, and they are verified to different tolerances. The
-motif **arithmetic** is bit-for-bit: fed the published attribution dump, `weighted_motif()`
-reproduces the figure scripts' own matrices exactly — `0.0e+00` on five of the six
-model × cohort combinations and `8.7e-19` (summation order) on the sixth, across
-CDS-FM, CodonBERT and RNA-FM. The **attribution** underneath is a separate fp32 backward
-pass and agrees with the dump to `1.3e-07` per codon at correlation `1.00000`; averaged
-over a few hundred sequences most of that cancels, so the end-to-end check in section 4
-lands at `5.49e-09` (H) and `6.71e-09` (L) — near zero, but not at it, and the script
-prints the number rather than asserting equality.
+matrices for both cohorts; section 4 compares what it computes against them and prints the
+difference rather than asserting equality, since the attribution underneath is an fp32
+backward pass and will not land at exactly zero.
 
 The figure is three tracks sharing one x axis: **attention** (where the head looks),
 **attribution** per position (the row sum of the matrix — what the logo's letters come to
@@ -74,11 +65,10 @@ Two scripts close the CTL loop: instead of only scoring a sequence, they use the
 own attention weight to decide *where* to mutate, score a batch of replacements, and keep
 the best — `model.optimize(...)`, over `rnafm.models.workflow.optimization`.
 
-Both reproduce the reference implementation (`ESM-GeneralSeq`) **exactly**: with
-`sampler="reference"`, `precision="fp32"` and `seed=0`, every round's sequence is
-identical and every score is bit-identical, not merely inside a spread over seeds. The
-two settings that make that true are documented at the top of each script and are the
-defaults, so a plain run is the reproducing run.
+Both runs are **fully deterministic**: with `sampler="reference"`, `precision="fp32"`
+and `seed=0`, every round's sequence and every score come out bit-identical from run to
+run, not merely inside a spread over seeds. Those are the defaults, and they are
+documented at the top of each script.
 
 ### Expression optimization (protein free to change)
 
@@ -197,7 +187,7 @@ sequence-identical in every cell.
 
 The prediction demos load a real coding sequence per task from a readable `examples/*.csv`
 and call `model.predict(cds)` / `model.attribute(cds)` — the method reads the codon
-vocabulary off the alphabet, so you no longer pass `k_mer=3` by hand;
+vocabulary off the alphabet, so `k_mer=3` never has to be passed;
 each script is otherwise self-contained. The CTL interpretability (attribution +
 attention weight) is visualised via `plot_interpretability(..., aggregation=...)` — see
 `../mRNA-FMs/README.md` / the top README for the aggregation modes.

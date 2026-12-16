@@ -12,10 +12,26 @@
 
 [//]: # ([![HuggingFace]&#40;https://img.shields.io/badge/huggingface-mRNA--FM-FFD21E?logo=huggingface&logoColor=white&style=flat&#41;]&#40;https://huggingface.co/multimolecule/mrnafm&#41;)
 
+**What's New**
+
+- December 2026: **CDS-FM** released — a 33-layer codon language model, distilled from a
+  protein language model in probability space so the many-to-one genetic code is modelled
+  without collapsing synonymous codons. Ships with task heads for mRNA expression and
+  stability, and with **mRNA-FMs**, which assembles RNA-FM and CDS-FM into a full-length
+  transcript representation. Backbones and task heads are published separately on
+  [`mydkzgj/RNA-FMs`](https://huggingface.co/mydkzgj/RNA-FMs) and load through one
+  `build_model(name, heads=...)` call — see [Setup and Usage](#setup-and-usage).
+- 2024: **RhoFold** (*Nature Methods*), **RhoDesign** (*Nature Computational Science*) and
+  **RiboDiffusion** (*Bioinformatics*/ISMB) — the structure-prediction and inverse-folding
+  tools built on RNA-FM embeddings. See
+  [Foundation Models and Extended Ecosystem](#foundation-models-and-extended-ecosystem).
+- April 2022: **RNA-FM** released, a 12-layer encoder pre-trained on 23.7 M non-coding RNA
+  sequences ([arXiv:2204.00300](https://arxiv.org/abs/2204.00300)).
+
 ## Introduction
 
 [**RNA-FM** (RNA Foundation Model)](https://arxiv.org/abs/2204.00300) is a state-of-the-art **pretrained language model for RNA sequences**, serving as the cornerstone of an integrated RNA research ecosystem. Trained on **23+ million non-coding RNA (ncRNA) sequences** via self-supervised learning, RNA-FM extracts comprehensive structural and functional information from RNA sequences *without* relying on experimental labels.
-**[mRNA‑FM](https://arxiv.org/abs/2204.00300)** is a direct extension of RNA-FM, trained exclusively on 45 million mRNA coding sequences (CDS). It is specifically designed to capture information unique to mRNA and has demonstrated excellent performance in related tasks.
+**[CDS-FM](https://arxiv.org/abs/2204.00300)** is a direct extension of RNA-FM, trained exclusively on 45 million mRNA coding sequences (CDS). It is specifically designed to capture information unique to mRNA and has demonstrated excellent performance in related tasks.
 Consequently, RNA-FM generates **general-purpose RNA embeddings** suitable for a broad range of downstream tasks, including but not limited to secondary and tertiary structure prediction, RNA family clustering, and functional RNA analysis.
 
 Originally introduced in [*Nature Methods*](https://arxiv.org/abs/2204.00300) as a foundational model for RNA biology, RNA-FM outperforms all evaluated single-sequence RNA language models across a wide reange of structure and function benchmarks, enabling unprecedented accuracy in RNA analysis. Building upon this foundation, our team developed an **integrated RNA pipeline** that includes:
@@ -44,7 +60,8 @@ These tools work alongside RNA-FM to **predict RNA structures from sequence, des
 - [Foundation Models and Extended Ecosystem](#foundation-models-and-extended-ecosystem)
   - [Foundation Model](#foundation-models)
     - [RNA-FM](#rna-fm)
-    - [mRNA-FM](#mrna-fm)
+    - [CDS-FM](#cds-fm)
+    - [mRNA-FMs](#mrna-fms)
   - [Downstream Ecosystem](#downstream-tools)
     - [RhoFold (Tertiary Structure Prediction)](#rhofold-tertiary-structure-prediction)
     - [RiboDiffusion (Inverse Folding – Diffusion)](#ribodiffusion-inverse-folding--diffusion)
@@ -55,10 +72,12 @@ These tools work alongside RNA-FM to **predict RNA structures from sequence, des
   - [Quick Start Usage](#quick-start-usage)
   - [Online Server](#online-server)
 - [Further Development & Python API](#further-development--python-api)
-  - [Tutorials](#tutorials)
-    - [RNA-FM](#rna-fm-1)
-    - [mRNA-FM](#mrna-fm-1)
-    - [Notebooks](#notebooks)
+  - [Using the library](#using-the-library)
+    - [Two entry points](#two-entry-points)
+    - [Using RNA-FM](#using-rna-fm--nucleotides)
+    - [Using CDS-FM](#using-cds-fm--codons)
+    - [Using mRNA-FMs](#using-mrna-fms--a-full-transcript-in-four-streams)
+    - [Using the ESM backbones](#using-the-esm-backbones)
   - [Usage Examples with the Ecosystem](#usage-examples-with-the-ecosystem)
   - [API Reference](#api-reference)
 - [Related RNA Language Models](#related-rna-language-models)
@@ -74,17 +93,18 @@ These tools work alongside RNA-FM to **predict RNA structures from sequence, des
 
 | Model             | Task                                  | Description                                                                                                                                                                 | Code                                              | Paper                                                                                     |
 |-------------------|---------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------|-------------------------------------------------------------------------------------------|
-| **RNA-FM**        | **Foundation Model** (Representation) | Pretrained transformer (BERT-style) for ncRNA sequences (for RNA-FM) and messenger RNA sequences (for mRNA-FM); extracts embeddings and predicts base-pairing probabilities | [GitHub](https://github.com/ml4bio/RNA-FM)        | [Nature Methods](https://arxiv.org/abs/2204.00300)                                        |
+| **RNA-FM**        | **Foundation Model** (Representation) | Pretrained transformers for ncRNA (RNA-FM) and coding sequences (CDS-FM), assembled into full-length transcripts by mRNA-FMs; extract embeddings, predict base-pairing, and carry the CTL task heads | [GitHub](https://github.com/ml4bio/RNA-FM)        | [Nature Methods](https://arxiv.org/abs/2204.00300)                                        |
 | **RhoFold**       | 3D Structure Prediction               | RNA-FM-powered model for sequence-to-structure prediction (3D coordinates + secondary structure)                                                                            | [GitHub](https://github.com/ml4bio/RhoFold)       | [Nature Methods](https://www.nature.com/articles/s41592-024-02487-0)                      |
 | **RiboDiffusion** | Inverse Folding                       | Generative diffusion model for structure-to-sequence RNA design                                                                                                             | [GitHub](https://github.com/ml4bio/RiboDiffusion) | [ISMB'2024](https://academic.oup.com/bioinformatics/article/40/Supplement_1/i347/7700903) |
 | **RhoDesign**     | Inverse Folding                       | Geometric deep learning model (GVP+Transformer) for structure-to-sequence design                                                                                            | [GitHub](https://github.com/ml4bio/RhoDesign)     | [Nature Computational Science](https://www.nature.com/articles/s43588-024-00720-6)        |
 
 ### Foundation Models
 
-| Model       | Training Corpus | # Sequences | Layers / Hidden | Params | Typical Use-cases                          |
-|-------------|-----------------|:-----------:|:---------------:|:------:|--------------------------------------------|
-| **RNA-FM**  | non-coding RNAs | **23.7 M**  |    12 / 640     |  99 M  | ncRNA structure & function, aptamer design |
-| **mRNA-FM** | messenger RNAs  |  **45 M**   |    12 / 1280    | 239 M  | mRNA expression modelling, CDS analysis    |
+| Model        | `build_model(...)` | Training Corpus              | # Sequences | Layers / Hidden | Params | Typical Use-cases                                                        |
+|--------------|--------------------|------------------------------|:-----------:|:---------------:|:------:|--------------------------------------------------------------------------|
+| **RNA-FM**   | `"rna-fm"`         | non-coding RNAs              | **23.7 M**  |    12 / 640     |  99 M  | ncRNA structure & function, aptamer design                               |
+| **CDS-FM**   | `"cds-fm"`         | coding sequences (RefSeq)    |  **45 M**   |    33 / 1280    | ~650 M | mRNA expression & stability, codon optimization, cross-modal CDS↔protein |
+| **mRNA-FMs** | `"mrna-fms"`       | full-length mRNA (assembled) |      —      |   RNA-FM + CDS-FM   |   —    | whole-transcript tasks: degradation, ribosome load                       |
 
 #### RNA-FM
 
@@ -108,10 +128,55 @@ These tools work alongside RNA-FM to **predict RNA structures from sequence, des
       
   </details>
 
-#### mRNA-FM
+#### CDS-FM
 
-[//]: # (- **mRNA-FM** is a BERT-style Transformer &#40;12 layers, 1280 hidden dimensions&#41; trained on 45 million coding sequences &#40;CDS&#41;. )
-- **mRNA-FM**, an extension of RNA-FM, is exclusively trained on 45 million mRNA coding sequences (CDS). Purpose-built to model mRNA-specific features, it achieves state-of-the-art performance in mRNA-related tasks.
+- **CDS-FM** is a 33-layer encoder (hidden 1280, RoPE), matched to ESM-2-650M in every
+  architectural component except the input vocabulary, and pre-trained on **45 M** NCBI
+  coding sequences clustered at 50% identity into 8 M representative clusters. It reads
+  **codons**, not nucleotides, so an input length must be divisible by 3.
+
+  What separates it from a plain codon language model is the training objective: alongside
+  masked-token prediction, CDS-FM is distilled from a protein language model **in
+  probability space** — the summed probability of a synonymous codon family is aligned to
+  the amino-acid distribution of the teacher. The many-to-one genetic code is therefore
+  modelled explicitly, and codon-level resolution survives the alignment.
+
+  Task heads attach through the **Compact Transformer Layer (CTL)** on frozen embeddings,
+  which is what makes the predictions readable: the same attention weight that scores a
+  sequence also says where the head is looking, and that signal drives attribution,
+  motifs across a set of sequences, and sequence optimization. See [`tutorials/CDS-FM/`](tutorials/CDS-FM/).
+
+  <details open><summary>Click to fold CDS-FM details</summary>
+
+    [![CDS-FM Overview](./docs/pics/CDS-FM-overview.png)](./docs/pics/CDS-FM-overview.png)
+
+    **(a)** Pre-training. 45 M RefSeq coding sequences (NM + XM records) are clustered at 0.5
+    sequence identity into 8 M representative clusters; a 33-block Transformer with RoPE
+    recovers masked **codons**. In parallel, cross-modal knowledge distillation aligns the
+    model's codon distribution with ESM-2's amino-acid distribution through a fixed 64×20
+    transfer table and a KL term — alignment in *probability space*, which is what lets the
+    many-to-one genetic code be modelled without collapsing synonymous codons.
+    **(b)** Codons cluster by the properties of the amino acid they encode, and CDS-FM
+    reaches protein-equivalent representation power on protein-centric tasks.
+    **(c)** The CTL and what it buys: prediction, attribution, attribution-weighted motifs
+    and attention-guided optimization, all off one attention weight.
+    **(d)** mRNA-FMs — the modular assembly of region-specific models into a full-length
+    mRNA embedding.
+
+  </details>
+
+#### mRNA-FMs
+
+- **mRNA-FMs** is not a separately pre-trained model but an **assembly**: a full-length
+  transcript is split into 5'UTR / CDS / 3'UTR, each region is encoded by the model suited
+  to it, and a lightweight embedding-assembly module fuses the three into one transcript
+  representation (panel **d** above). The same CTL then sits on top, so whole-transcript
+  tasks get the same interface and the same interpretability as CDS-FM.
+
+  The default pairing is **CDS-FM for the CDS and RNA-FM for both UTRs**, which was the
+  most consistent combination across the full-length benchmarks. Heads currently shipped:
+  in-cell degradation, in-solution degradation, ribosome load. See
+  [`tutorials/mRNA-FMs/`](tutorials/mRNA-FMs/).
 
 ### Downstream Tools
 
@@ -202,7 +267,7 @@ These tools work alongside RNA-FM to **predict RNA structures from sequence, des
 ### Setup Environment with Conda
 
 Below, we outline the environment setup for **RNA-FM** and its extended pipeline (e.g., RhoFold) locally.  
-*(If you prefer not to install locally, refer to the [Online Server](#Server) mentioned earlier.)*
+*(If you prefer not to install locally, refer to the [Online Server](#online-server) mentioned earlier.)*
 
 1. **Clone the repository and create the Conda environment**:
 
@@ -212,66 +277,65 @@ cd RNA-FM
 conda env create -f environment.yml
 ```
 
-2. **Activate and enter the workspace**:
+2. **Activate it and make `rnafm` importable**:
 
 ```bash
 conda activate RNA-FM
-cd ./redevelop
+pip install .                  # or, to run straight from the checkout: export PYTHONPATH=$(pwd)
 ```
 
-3. **Download pre-trained models** from our [Hugging Face repo](https://huggingface.co/cuhkaih/rnafm/tree/main) and place the `.pth` files into the `pretrained` folder.  
-
-    > For **mRNA-FM**, ensure that your input RNA sequences have lengths multiple of 3 (codons) and place the specialized weights for *mRNA-FM* in the same `pretrained` folder.
-
+RNA backbone and task head checkpoints are available on Hugging Face at [`mydkzgj/RNA-FMs`](https://huggingface.co/mydkzgj/RNA-FMs).
 
 ### Quick Start Usage
 
-Once the environment is ready and weights are downloaded, you can perform common tasks as follows:
+Once the environment is ready, the shortest useful thing to run is embedding extraction
+over a FASTA file. Name a backbone and the script takes the rest from it — how wide a
+token is, how many layers there are, which special tokens sit around a sequence.
 
-#### 1. Embedding Generation
+> Anything involving a task **head** goes through the library API instead of a command.
+> Secondary structure is one of those; see
+> [Using RNA-FM — nucleotides](#using-rna-fm--nucleotides).
 
+#### Embedding Generation
 
-Use **RNA-FM** to extract nucleotide-level embeddings for input sequences:
+The two sequence models take the same call and differ only in what a token is.
 
-```bash
-python launch/predict.py \
-    --config="pretrained/extract_embedding.yml" \
-    --data_path="./data/examples/example.fasta" \
-    --save_dir="./results" \
-    --save_frequency 1 \
-    --save_embeddings
-```
-
-This command processes sequences in `example.fasta` and saves 640-dimensional embeddings per nucleotide to `./results/representations/`.
-
-- *Using mRNA-FM:* To use the mRNA-FM variant instead of the default ncRNA model, add the model name argument and ensure input sequences are codon-aligned:
-  
-  ```bash
-  python launch/predict.py \
-      --config="pretrained/extract_embedding.yml" \
-      --data_path="./data/examples/example.fasta" \
-      --save_dir="./results" \
-      --save_frequency 1 \
-      --save_embeddings \
-      --save_embeddings_format raw \
-      MODEL.BACKBONE_NAME mrna-fm
-  ```
-  As For mRNA-FM, you can call it with an extra argument, `MODEL.BACKBONE_NAME`.
-  Remember **mRNA-FM** uses codon tokenization, so each sequence must have a length divisible by 3.
-
-#### 2. RNA Secondary Structure Prediction
-
-Predict an RNA secondary structure (base-pairing) from sequence using RNA-FM:
+**RNA-FM** — one token per **nucleotide**, 640 dimensions, up to 1022 nt per sequence:
 
 ```bash
-python launch/predict.py \
-    --config="pretrained/ss_prediction.yml" \
-    --data_path="./data/examples/example.fasta" \
-    --save_dir="./results" \
-    --save_frequency 1
+python -m rnafm.extract --fasta redevelop/data/examples/example.fasta \
+    --model RNA-FM --out results/
 ```
 
-RNA-FM will output base-pair probability matrices (`.npy`) and secondary structures (`.ct`) to `./results/r-ss`.
+**CDS-FM** — one token per **codon**, 1280 dimensions, every input length divisible by 3:
+
+```bash
+python -m rnafm.extract --fasta redevelop/data/examples/example.fasta \
+    --model CDS-FM --out results/
+```
+
+Either writes one `.npy` per sequence into `--out`, named after its FASTA header: an
+`(L, E)` array with the special tokens already stripped, so row *i* is token *i* of that
+sequence. `--format mean` pools each one to a single `(E,)` vector instead, `--layer`
+reads a hidden layer other than the last, and `--device cpu` runs without a GPU.
+
+The two input constraints are checked up front, so a bad FASTA is named rather than
+discovered inside a reshape or an embedding lookup:
+
+- **RNA-FM stops at 1022 nt.** Its ESM-1b core uses *learned* positional embeddings, and
+  the table holds 1024 of them, which `<cls>` and `<eos>` take two of. At 1023 nt the
+  model itself raises `ValueError: Sequence length 1025 above maximum sequence length of
+  1024`.
+- **CDS-FM needs codon-aligned input** (length divisible by 3) but has **no length
+  ceiling**: its ESM-2 core uses rotary embeddings, so 1500 codons runs as happily as 100
+  — past the pretraining window you are extrapolating, and memory is what actually stops
+  you. (`args.max_positions` reads 512 on CDS-FM; the ESM-2 path never consults it.)
+
+**mRNA-FMs** is not in the list above because it does not read a plain FASTA. A transcript
+has to arrive already split into 5'UTR / CDS / 3'UTR — the tutorials read a
+`name,5utr,cds,3utr` CSV — and its embedding is the three parts side by side:
+640 (5'UTR, RNA-FM) + 1280 (CDS, CDS-FM) + 640 (3'UTR, RNA-FM) = **2560** dimensions. See
+[Using mRNA-FMs](#using-mrna-fms--a-full-transcript-in-four-streams).
 
 ### Online Server
 
@@ -288,87 +352,201 @@ If you prefer **not to install** anything locally, you can use our **[RNA-FM ser
 
 ## Further Development & Python API
 
-### Tutorials
+### Using the library
 
-If you only want to **use the pretrained model** (rather than run all pipeline scripts), you can install `RNA-FM` directly:
-
-```bash
-pip install rna-fm
-```
-
-Alternatively, for the latest version from GitHub:
+The Python package in this repository is `rnafm`. Install it, or run straight from a
+checkout — both work:
 
 ```bash
-cd ./RNA-FM
-pip install .
+git clone https://github.com/ml4bio/RNA-FM.git && cd RNA-FM
+conda env create -f environment.yml && conda activate RNA-FM
+
+pip install .                     # installs the `rnafm` package
+# or, without installing:
+PYTHONPATH=$(pwd) python tutorials/CDS-FM/mRNA-Expression-Regression_mRFP.py
 ```
 
-#### RNA-FM
+Drawing sequence logos (`plot_motif_logo`) additionally needs `logomaker`:
+`pip install ".[motif]"`.
 
-Then, load **RNA-FM** within your own Python project:
+#### Two entry points
+
+`build_backbone(name)` gives you the bare encoder, for embeddings. `build_model(name, heads=...)`
+gives you a backbone with task heads attached and the CTL interface on top — `predict`,
+`attribute`, `motif`, `optimize`.
+
+```python
+from rnafm.models import list_models
+list_models()        # ['rna-fm', 'cds-fm', 'mrna-fms', 'esm-1b', 'esm-2', 'esm-2-3b']
+```
+
+Heads are named `Arch@Data`; `@Data` may be dropped when a head has only one variant.
+The rest of this section is organised by model, because the three differ in exactly one
+place that matters — **how a sequence becomes tokens**.
+
+---
+
+#### Using RNA-FM — nucleotides
+
+RNA-FM tokenises one nucleotide at a time, so you can go straight from an `A/C/G/U`
+string through the alphabet's batch converter. Up to 1022 nt per sequence: the learned
+positional table holds 1024 entries and `<cls>` / `<eos>` occupy two of them.
 
 ```python
 import torch
-import rnafm
+from rnafm.models.backbones import build_backbone
 
-# 1. Load RNA-FM model
-model, alphabet = rnafm.pretrained.rna_fm_t12()
-batch_converter = alphabet.get_batch_converter()
-model.eval()  # disables dropout for deterministic results
+backbone = build_backbone("RNA-FM")   # returns the encoder only -- the alphabet hangs off it
+backbone.eval()                       # disables dropout for deterministic results
 
-# 2. Prepare data
 data = [
   ("RNA1", "GGGUGCGAUCAUACCAGCACUAAUGCCCUCCUGGGAAGUCCUCGUGUUGCACCCCU"),
   ("RNA2", "GGGUGUCGCUCAGUUGGUAGAGUGCUUGCCUGGCAUGCAAGAAACCUUGGUUCAAUCCCCAGCACUGCA"),
-  ("RNA3", "CGAUUCNCGUUCCC--CCGCCUCCA"),
 ]
-batch_labels, batch_strs, batch_tokens = batch_converter(data)
-
-# 3. Extract embeddings (on CPU)
+_, _, tokens = backbone.alphabet.get_batch_converter()(data)
 with torch.no_grad():
-  results = model(batch_tokens, repr_layers=[12])
-token_embeddings = results["representations"][12]
+    out = backbone(tokens, repr_layers=[12])
+embeddings = out["representations"][12]              # (B, L, 640)
 ```
 
-#### mRNA-FM
-
-For **mRNA-FM**, load with `fm.pretrained.mrna_fm_t12()` and ensure input sequences are codon-aligned (as shown in the Quick Start above).
+**Secondary structure** is the same call with a head named. Name the backbone, then name
+the head and the dataset it was trained on — the two-part call used for every task in this
+repo. Note that `predict` returns a **score**, a float per sequence, so the `L x L` map is
+read off the forward pass directly, where the head emits logits:
 
 ```python
 import torch
-import rnafm
+from rnafm.models import build_model
 
-# 1. Load mRNA-FM model
-model, alphabet = rnafm.pretrained.mrna_fm_t12()
-batch_converter = alphabet.get_batch_converter()
-model.eval()  # disables dropout for deterministic results
+model, alphabet = build_model("rna-fm", heads="RNA-SS-Predictor@PDB-All")
+model.eval()
 
-# 2. Prepare data
-data = [
-  ("CDS1", "AUGGGGUGCGAUCAUACCAGCACUAAUGCCCUCCUGGGAAGUCCUCGUGUUGCACCCCUA"),
-  ("CDS2", "AUGGGGUGUCGCUCAGUUGGUAGAGUGCUUGCCUGGCAUGCAAGAAACCUUGGUUCAAUCCCCAGCACUGCA"),
-  ("CDS3", "AUGCGAUUCNCGUUCCC--CCGCCUCC"),
-]
-batch_labels, batch_strs, batch_tokens = batch_converter(data)
-
-# 3. Extract embeddings (on CPU)
+sequence = "GGGUGCGAUCAUACCAGCACUAAUGCCCUCCUGGGAAGUCCUCGUGUUGCACCCCU"
+_, _, tokens = alphabet.get_batch_converter()([("my_rna", sequence)])
 with torch.no_grad():
-  results = model(batch_tokens, repr_layers=[12])
-token_embeddings = results["representations"][12]
+    out = model({"description": ["my_rna"], "token": tokens})
+ss = torch.sigmoid(out["r-ss"][0])                   # (L, L), ss[i, j] = P(i pairs with j)
 ```
 
-More tutorials can be found from [GitHub](https://ml4bio.github.io/RNA-FM/). The related notebooks are stored in the [tutorials](./tutorials) folder.
+Swap the training set with `@`: `PDB-All`, `PDB-TR1`, `RNAStralign`, `bpRNA`.
 
-#### Notebooks
+| script | what it does |
+|---|---|
+| [`ncRNA-Embedding-Extraction.py`](./tutorials/RNA-FM/ncRNA-Embedding-Extraction.py) | per-nucleotide embeddings at any layer, plus a pooled per-sequence vector |
+| [`RNA-Secondary-Structure.py`](./tutorials/RNA-FM/RNA-Secondary-Structure.py) | base-pairing probability map |
+| [`UTR-Function-Prediction.py`](./tutorials/RNA-FM/UTR-Function-Prediction.py) | 5'UTR ribosome load (MRL), RNA-FM embeddings + a small 1D-CNN |
+| [`RNA-Family-Clustering.ipynb`](./tutorials/RNA-FM/RNA-Family-Clustering.ipynb) | family structure in embedding space |
 
-Get started with RNA-FM through our comprehensive tutorials:
+---
 
-| Tutorial                                                                                                                                                                                                                                                                                                                                                         | Description                                                                                                                                                                                                                                                | Format                                                                                              |
-|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------|
-| [RNA Family Clustering & Type Classification](./tutorials/rna_family-clustering_type-classification/rnafm-tutorial-code.ipynb) <br/>[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ml4bio/RNA-FM/blob/main/tutorials/rna_family-clustering_type-classification/rnafm-tutorial-code.ipynb) | How to extract RNA-FM embeddings for clustering RNA families and classifying RNA types. This tutorial covers visualization of embeddings and training simple classifiers on top of them.                                                                   | [Jupyter Notebook](./tutorials/rna_family-clustering_type-classification/rnafm-tutorial-code.ipynb) |
-| [RNA Secondary Structure Prediction](./tutorials/secondary-structure-prediction/Secondary-Structure-Prediction.py)                                                                                                                                                                                                                                               | How to use RNA-FM to predict RNA secondary structures, output base-pairing probability matrices, and visualize the predicted base-pairing (secondary structure).                                                                                           | [Python Script](./tutorials/secondary-structure-prediction/Secondary-Structure-Prediction.py)       |
-| [UTR Function Prediction](./tutorials/utr-function-prediction/UTR-Function-Prediction.ipynb) <br/>[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ml4bio/RNA-FM/blob/main/tutorials/utr-function-prediction/UTR-Function-Prediction.ipynb)                                                 | How to leverage RNA-FM embeddings to predict functional properties of untranslated regions (5′ and 3′ UTRs) in mRNAs. This includes training a model to predict gene expression or protein translation metrics from UTR sequences.                         | [Jupyter Notebook](./tutorials/utr-function-prediction/UTR-Function-Prediction.ipynb)                                                                                  |
-| [mRNA Expression Prediction](./tutorials/mRNA_expression/mrnafm-tutorial-code.ipynb)<br/>[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ml4bio/RNA-FM/blob/main/tutorials/rna_family-clustering_type-classification/rnafm-tutorial-code.ipynb#scrollTo=71d77ca2)                          | How to use mRNA-FM variant to predict gene expression levels from mRNA sequences. This tutorial demonstrates loading the specialized mRNA model, extracting embeddings, and building a classifier to differentiate between high and low expression genes.  | [Jupyter Notebook](./tutorials/mRNA_expression/mrnafm-tutorial-code.ipynb) |
+#### Using CDS-FM — codons
+
+CDS-FM reads **codons**, so every input length must be divisible by 3. There is no
+length ceiling — rotary embeddings, unlike RNA-FM's learned ones, do not run out. The
+methods tokenise for you; the codon vocabulary is read off the alphabet.
+
+```python
+from rnafm.models import build_model
+
+model, alphabet = build_model("cds-fm", heads="mRNA-Expression-Regressor")
+model.eval()
+
+cds    = "AUGGCGAGUAGUGAAGACGUUAUCAAAGAAUUU..."   # one CDS, length % 3 == 0
+cohort = [cds, other_cds, ...]                      # a set of them
+
+score = model.predict(cds)                          # 1. prediction
+_, attenweight, attribution, _ = model.attribute(cds)   # 2. attribution -- where it looks,
+                                                        #    and what drives the score
+matrix, attention = model.motif(cohort)             # 3. the same, folded over a cohort
+traj = model.optimize(cds, rounds=100, guide="attention", vocab="synonymous")  # 4. search
+```
+
+`optimize` returns a `Trajectory`, not a list: `traj.scores` (one per round, plus the
+starting sequence at index 0), `traj.sequences`, and `traj.records` — one dict per round
+with the positions and `(old, new)` codons that were accepted.
+
+Those four are the CTL loop, and they are thin wrappers over `rnafm.models.workflow` —
+one module per step: `prediction`, `attribution`, `motif`, `optimization`. The plotting
+helpers take no model, so import them directly: `plot_interpretability`,
+`plot_motif_logo`, `plot_trajectories`.
+
+Heads: `mRNA-Expression-Regressor` (mRFP), `mRNA-Expression-Classifier` /
+`mRNA-Expression-Ranker` (MPEPE), `mRNA-Stability-Predictor` (iCodon).
+
+| script | what it does |
+|---|---|
+| [`mRNA-Embedding-Extraction.py`](./tutorials/CDS-FM/mRNA-Embedding-Extraction.py) | per-codon embeddings from the bare backbone |
+| [`mRNA-Expression-Regression_mRFP.py`](./tutorials/CDS-FM/mRNA-Expression-Regression_mRFP.py) | expression as a real value, + attribution |
+| [`mRNA-Expression-Classification_MPEPE.py`](./tutorials/CDS-FM/mRNA-Expression-Classification_MPEPE.py) | expression as a class / rank |
+| [`mRNA-Stability_iCodon.py`](./tutorials/CDS-FM/mRNA-Stability_iCodon.py) | mRNA stability |
+| [`mRNA-Expression-Motif_mRFP.py`](./tutorials/CDS-FM/mRNA-Expression-Motif_mRFP.py) | **weighted motifs** across a set of sequences, as a sequence logo |
+| [`mRNA-Expression-Optimization_MPEPE.py`](./tutorials/CDS-FM/mRNA-Expression-Optimization_MPEPE.py) | **attention-guided optimization**, protein free or held fixed |
+| [`mRNA-Stability-Optimization_iCodon.py`](./tutorials/CDS-FM/mRNA-Stability-Optimization_iCodon.py) | the same search against stability |
+
+The optimizer logs every accepted move — round, position, the codons swapped and the
+score after — and keeps them in `traj.records`, so a run is auditable rather than a single
+final number.
+
+---
+
+#### Using mRNA-FMs — a full transcript, in four streams
+
+mRNA-FMs is an assembly, so it does not take one string. A transcript is split into
+5'UTR / CDS / 3'UTR and fed as **four token streams**: RNA-FM over each UTR
+(nucleotides), CDS-FM over the CDS (codons), and a per-nucleotide region track that tells
+the model which part is which. The representation is the parts concatenated —
+640 + 1280 + 640 = **2560** dimensions per position.
+
+```python
+from rnafm.models import build_model
+model, alphabet = build_model("mrna-fms", heads="mRNA-Deg-Cell-Predictor")
+
+d = model.backbone.alphabet_dict                     # one alphabet per stream
+rna, cd, mr = d["RNA-FM"], d["CDS-FM"], d["mRNA"]
+streams = {
+    "RNA-FM:r-seq#5utr": tok([rna.cls_idx] + [rna.get_idx(c) for c in utr5] + [rna.eos_idx]),
+    "RNA-FM:r-seq#3utr": tok([rna.cls_idx] + [rna.get_idx(c) for c in utr3] + [rna.eos_idx]),
+    "CDS-FM:r-seq#cds":  tok([cd.cls_idx] + [cd.get_idx(cds[i*3:i*3+3]) for i in range(len(cds)//3)]),
+    "mRNA:r-seq#mrna":   tok([mr.cls_idx] + [mr.get_idx("U")] * len(utr5)
+                             + [mr.get_idx("G")] * len(cds) + [mr.get_idx("C")] * len(utr3)),
+}
+```
+
+Those streams go in as one `inputs` dict — this path takes the dict, not a string — and
+`attribution` comes back over **full-transcript** coordinates, one value per nucleotide of
+the assembled mRNA, rather than per region:
+
+```python
+inputs = {"description": [name], "token": streams}
+pred, attenweight, attribution, extra = model.attribute(inputs)
+```
+
+`build_streams()` in each tutorial is exactly the helper above — copy it rather than
+rewriting it. Heads: `mRNA-Deg-Cell-Predictor`, `mRNA-Deg-Solu-Predictor`,
+`mRNA-RBL-Cell-Predictor` (all CombOpt).
+
+| script | what it does |
+|---|---|
+| [`mRNA-Degradation-Cell_CombOpt.py`](./tutorials/mRNA-FMs/mRNA-Degradation-Cell_CombOpt.py) | in-cell degradation |
+| [`mRNA-Degradation-Solu_CombOpt.py`](./tutorials/mRNA-FMs/mRNA-Degradation-Solu_CombOpt.py) | in-solution degradation |
+| [`mRNA-RibosomeLoad-Cell_CombOpt.py`](./tutorials/mRNA-FMs/mRNA-RibosomeLoad-Cell_CombOpt.py) | ribosome load |
+
+---
+
+#### Using the ESM backbones
+
+The protein models are here so CDS-FM can be compared against its teacher on the same
+footing; weights come from the public fair-esm hub rather than from
+`mydkzgj/RNA-FMs`. One head: `Protein-Contact-Predictor`, on `esm-2`, `esm-2-3b` and
+`esm-1b`. See [`Protein-Contact-Prediction.py`](./tutorials/ESM/Protein-Contact-Prediction.py).
+
+---
+
+One naming note: the codon model appears as **mRNA-FM** in the paper and is called
+`CDS-FM` here. `mRNA-FMs` (plural) is a different model — the assembled full-length
+backbone above.
+
+### Tutorials and Resources
 
 **Additional Resources:**
 
@@ -427,13 +605,13 @@ This produces a designed RNA sequence predicted to fold into the target 3D shape
 
 ### API Reference
 
-### API Reference
-
 Each project in the RNA-FM ecosystem comes with both command-line interfaces and Python modules:
 
-- **RNA-FM:** Core module `fm` for embedding extraction and secondary structure prediction.
-  - `fm.pretrained.rna_fm_t12()` – load the 12-layer ncRNA model
-  - `fm.pretrained.mrna_fm_t12()` – load the 12-layer mRNA (codon) model
+- **RNA-FM:** core package `rnafm`, for embeddings, task heads and the CTL loop.
+  - `build_backbone("RNA-FM" | "CDS-FM" | "mRNA-FMs")` – the bare encoder
+  - `build_model(name, heads=...)` – backbone + task heads; `list_models()` names them
+  - `model.predict / .attribute / .motif / .optimize` – the four CTL steps
+  - `python -m rnafm.extract --fasta … --model …` – batch embeddings straight to `.npy`
 - **RhoFold:** Use the `RhoFoldModel` class or the `inference.py` script.
   - `inference.py` takes a FASTA sequence (and optionally an MSA) and outputs a 3D structure.
   - Add `--single_seq_pred True` to run without an MSA (single-sequence mode).
@@ -444,7 +622,7 @@ Each project in the RNA-FM ecosystem comes with both command-line interfaces and
   - `inference.py` takes a PDB (and optional secondary structure/contact map) and outputs a designed sequence.
   - The GVP+Transformer architecture can incorporate partial structure constraints and supports advanced sampling strategies.
 
-For further details, see each repo’s documentation or the notebooks in the [tutorials](./tutrorials) folder.
+For further details, see each repo’s documentation or the scripts in the [tutorials](./tutorials) folder.
 
 ---
 
@@ -468,6 +646,8 @@ For further details, see each repo’s documentation or the notebooks in the [tu
 | [Orthrus](https://doi.org/10.1101/2024.10.10.617658) | pre‑mRNA | Sequence | Base | Enc‑only | Mamba | Contrast Learning | 3‑6 | 1‑10 M | 49 M | [GitHub](https://github.com/bowang-lab/Orthrus)            | [HuggingFace](https://huggingface.co/antichronology/orthrus-4track) | Ortholog set  | Apache‑2.0 |
 | [LoRNA](https://doi.org/10.1101/2024.08.26.609813) | pre‑mRNA | Sequence | Base | Dec‑only | StripedHyena | Contrast Learning | 16 | 6.5 M | 100 M | [GitHub](https://github.com/goodarzilab/lorna-sh)          | (announced) | SRA (long‑read) | MIT |
 | [CodonBERT](https://doi.org/10.1101/2023.09.09.556981) | mRNA CDS | Sequence | Codon | Enc‑only | Transformer | MLM / HSP | 12 | 87 M | 10 M | [GitHub](https://github.com/Sanofi-Public/CodonBERT)       | [HuggingFace](https://huggingface.co/Sanofi/CodonBERT) | NCBI mRNA | Apache‑2.0 |
+| [cdsBERT](https://doi.org/10.1101/2023.09.15.558027) | mRNA CDS | Sequence | Codon | Enc‑only | Transformer | MLM / KD | — | — | 4 M | — | [HuggingFace](https://huggingface.co/GleghornLab/cdsBERT) | NIH + Ensembl CDS | CC BY‑NC‑2.0 |
+| [mRNABERT](https://doi.org/10.1038/s41467-025-65340-8) | mRNA | Sequence | Codon | Enc‑only | Transformer | MLM / Contrastive | — | — | 18 M | [GitHub](https://github.com/yyly6/mRNABERT) | [HuggingFace](https://huggingface.co/YYLY66/mRNABERT) | Public mRNA | — |
 | [UTR‑LM](https://doi.org/10.1101/2023.10.11.561938) | 5′UTR | Sequence | Base | Enc‑only | Transformer | MLM / SSP / MFE | 6 | 1 M | 0.7 M | [GitHub](https://github.com/a96123155/UTR-LM)              | [GitHub](https://github.com/a96123155/UTR-LM) | Public 5′UTR set | MIT |
 | [3UTRBERT](https://doi.org/10.1101/2023.09.08.556883) | 3′UTR | Sequence | k‑mer | Enc‑only | Transformer | MLM | 12 | 86 M | 20 k | [GitHub](https://github.com/yangyn533/3UTRBERT)            | [HuggingFace](https://huggingface.co/yangyn533/3UTRBERT) | Public 3′UTR | MIT |
 | [G4mer](https://doi.org/10.1101/2024.10.01.616124) | mRNA | Sequence | k‑mer | Enc‑only | Transformer | MLM | 6 | — | — | —                                                          | — | — | — |
@@ -482,6 +662,7 @@ For further details, see each repo’s documentation or the notebooks in the [tu
 | [OmniGenome](https://doi.org/10.48550/arXiv.2407.11242) | RNA | Sequence, Structure | Base | Enc‑only | Transformer | MLM / Seq2Str / Str2Seq | 16‑32 | 52‑186 M | 25 M | [GitHub](https://github.com/yangheng95/OmniGenBench)       | [HuggingFace](https://huggingface.co/yangheng95/OmniGenBench) | Public multi‑omics | Apache‑2.0 |
 | [PlantRNA‑FM](https://doi.org/10.1038/s42256-024-00946-z) | RNA | Sequence, Structure | Base | Enc‑only | Transformer | MLM / SSP / CLS | 12 | 35 M | 25 M | [HuggingFace](https://huggingface.co/yangheng/PlantRNA-FM) | [HuggingFace](https://huggingface.co/yangheng/PlantRNA-FM) | Plant RNA set | CC BY‑NC‑4.0 |
 | [MP‑RNA](https://doi.org/10.18653/v1/2024.findings-emnlp.304) | RNA | Sequence, Structure | Base | Enc‑only | Transformer | SSP / SNMR / MRLM | 12 | 52‑186 M | 25 M | [GitHub](https://github.com/yangheng95/OmniGenBench)       | (planned) | Public ncRNA mix | Apache‑2.0 |
+| [LucaOne](https://doi.org/10.1038/s42256-025-01044-4) | DNA + RNA + Protein | Sequence | — | — | Transformer | MLM / multi‑task | — | — | — | [GitHub](https://github.com/LucaOne/LucaOne) | — | 169,861 species | — |
 
 ---
 
@@ -490,6 +671,20 @@ For further details, see each repo’s documentation or the notebooks in the [tu
 If you use RNA-FM or any components of this ecosystem in your research, please cite the relevant papers. Below is a collection of key publications (in BibTeX format) covering the foundation model and associated tools:
 
 <details open><summary><b>BibTeX Citations</b></summary>
+
+### CDS-FM
+
+The CDS-FM manuscript is under review; until it appears, cite it as:
+
+```bibtex
+@unpublished{chen2026cdsfm,
+  title={CDS-FM: bridging coding sequences and protein for cross-modal rational mRNA engineering},
+  author={Chen, Jiayang and Jiang, Jiyue and Wang, Jiuming and Wang, Zikang and Hong, Liang
+          and Chen, Pengan and Fan, Yimin and Li, Yu},
+  note={Manuscript under review},
+  year={2026}
+}
+```
 
 ### RNA-FM & RNA Structure Predictions
 

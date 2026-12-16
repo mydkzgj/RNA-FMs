@@ -2,13 +2,13 @@
 
 mRNA-FMs is the **combined** backbone: RNA-FM reads the 5'UTR and 3'UTR, CDS-FM reads the
 CDS, and the streams assemble into a full-mRNA representation. Heads attach with
-`build_model("mrna-fm", heads=...)`.
+`build_model("mrna-fms", heads=...)`.
 
 | script | model | output | interpretability plot |
 |---|---|---|---|
-| `mRNA-Degradation-Cell_CombOpt.py`  | `build_model("mrna-fm", heads="mRNA-Deg-Cell-Predictor")` | `r-deg-cell`  | per-region bars |
-| `mRNA-Degradation-Solu_CombOpt.py`  | `build_model("mrna-fm", heads="mRNA-Deg-Solu-Predictor")` | `r-deg-solu`  | per-region bars |
-| `mRNA-RibosomeLoad-Cell_CombOpt.py` | `build_model("mrna-fm", heads="mRNA-RBL-Cell-Predictor")` | `r-rbl-cell`  | per-region bars |
+| `mRNA-Degradation-Cell_CombOpt.py`  | `build_model("mrna-fms", heads="mRNA-Deg-Cell-Predictor")` | `r-deg-cell`  | per-region bars |
+| `mRNA-Degradation-Solu_CombOpt.py`  | `build_model("mrna-fms", heads="mRNA-Deg-Solu-Predictor")` | `r-deg-solu`  | per-region bars |
+| `mRNA-RibosomeLoad-Cell_CombOpt.py` | `build_model("mrna-fms", heads="mRNA-RBL-Cell-Predictor")` | `r-rbl-cell`  | per-region bars |
 
 ```bash
 PYTHONPATH=<repo-root> python tutorials/mRNA-FMs/mRNA-Degradation-Cell_CombOpt.py

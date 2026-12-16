@@ -18,15 +18,9 @@ RNA-FM tokenises at the nucleotide level, so you go straight from a raw RNA stri
 `alphabet.get_batch_converter()`. Prediction → `build_model(..., heads=...)`;
 representations → `build_backbone(...)` then `out["representations"][layer]`.
 
-## Legacy tutorials (migrated to `build_backbone("RNA-FM")`)
+## Full pipelines
 
-`RNA-Family-Clustering` and `UTR-Function-Prediction` are the original RNA-FM usage
-tutorials. The only change is the backbone loader — `rnafm.pretrained.rna_fm_t12()` →
-`build_backbone("RNA-FM")` — which loads the **identical weights** (verified:
-`build_backbone("RNA-FM")` embeddings vs the original `fm_old.pretrained.rna_fm_t12()`,
-max|diff| = 0), so every downstream result (clustering, MRL) is unchanged.
-
-They are full pipelines and need their **own datasets** to run end-to-end:
+`RNA-Family-Clustering` and `UTR-Function-Prediction` are full pipelines and need their **own datasets** to run end-to-end:
 - Family clustering: RNA-family FASTA files (see the notebook's data cell).
 - UTR: `wget "https://proj.cse.cuhk.edu.hk/rnafm/api/download?filename=GSM4084997_varying_length_25to100.csv" -O data/GSM4084997_varying_length_25to100.csv`
 
