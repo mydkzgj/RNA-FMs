@@ -102,6 +102,14 @@ def do_prediction(
     # 1.Create engine
     evaluator = create_supervised_predictor(model, device=device)
 
+    # Embeddings are written back without the leading special tokens. How many there are
+    # is the alphabet's business -- <cls> and/or <bos>, so 0, 1 or 2 -- never a hard-coded
+    # 1, which silently dropped a real residue on any alphabet that prepends neither.
+    _alphabet = getattr(model, "backbone_alphabet", None)
+    if _alphabet is None:
+        _alphabet = getattr(getattr(model, "module", None), "backbone_alphabet", None)
+    num_prepend_toks = 1 if _alphabet is None else _alphabet.num_prepend_toks
+
     Eval_Record = {}
 
     @evaluator.on(Events.ITERATION_COMPLETED)
@@ -132,7 +140,12 @@ def do_prediction(
                     os.makedirs(save_pd_dir)
 
                 if key == "representations":
-                    pds = engine.state.output["pd"][key][12].cpu().detach()
+                    # keyed by layer index, holding whatever BaseModel asked the backbone
+                    # for -- the last layer, which is 12 for RNA-FM but 33 for CDS-FM (and
+                    # 0 for an assembled backbone). The hard-coded 12 raised KeyError on
+                    # every backbone that is not RNA-FM.
+                    reprs = engine.state.output["pd"][key]
+                    pds = reprs[max(reprs)].cpu().detach()
                 else:
                     if len(engine.state.output["pd"][key].shape) == 4:
                         pds = torch.softmax(engine.state.output["pd"][key].cpu().detach(), dim=1)
@@ -203,9 +216,9 @@ def do_prediction(
                         # if pd_numpy.shape[0] != engine.state.output["length"][i]:
                         #     raise Exception
                         if save_embeddings_format == "raw":
-                            pd_numpy = pds[i][1:1 + engine.state.output["length"][i]]
+                            pd_numpy = pds[i][num_prepend_toks:num_prepend_toks + engine.state.output["length"][i]]
                         elif save_embeddings_format == "mean":
-                            pd_numpy = pds[i][1:1 + engine.state.output["length"][i]]
+                            pd_numpy = pds[i][num_prepend_toks:num_prepend_toks + engine.state.output["length"][i]]
                             pd_numpy = pd_numpy.mean(dim=0)   # mean  along sequence direction
                         elif save_embeddings_format == "bos":
                             pd_numpy = pds[i][0]

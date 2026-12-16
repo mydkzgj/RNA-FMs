@@ -20,7 +20,9 @@ class DownStreamModule(nn.Module):
         self.backbone_args = backbone_args
         self.backbone_alphabet = backbone_alphabet
 
-        self.prepend_bos = self.backbone_alphabet.prepend_bos
+        # A count, not a bool: the alphabet may prepend <cls>, <bos>, both or neither
+        # (see Alphabet.num_prepend_toks). Reading prepend_bos alone left the <cls> in.
+        self.num_prepend_toks = self.backbone_alphabet.num_prepend_toks
         self.append_eos = self.backbone_alphabet.append_eos
         self.bos_idx = self.backbone_alphabet.cls_idx
         self.eos_idx = self.backbone_alphabet.eos_idx
@@ -62,10 +64,11 @@ class DownStreamModule(nn.Module):
             seqs = seqs[:, ..., :-1, :]
             padding_masks = padding_masks[:, ..., :-1]
 
-        # remove bos token
-        if self.prepend_bos:    # default is left
-            seqs = seqs[:, ..., 1:, :]
-            padding_masks = padding_masks[:, ..., 1:]
+        # remove the leading special tokens (<cls> and/or <bos>)
+        if self.num_prepend_toks:    # default is left
+            n = self.num_prepend_toks
+            seqs = seqs[:, ..., n:, :]
+            padding_masks = padding_masks[:, ..., n:]
 
         if not padding_masks.any():
             padding_masks = None
@@ -89,10 +92,11 @@ class DownStreamModule(nn.Module):
             maps = maps[:, :-1, :-1, ...]
             padding_masks = padding_masks[:, :-1, ...]
 
-        # remove bos token
-        if self.prepend_bos:  # default is left
-            maps = maps[:, 1:, 1:, ...]
-            padding_masks = padding_masks[:, 1:, ...]
+        # remove the leading special tokens (<cls> and/or <bos>)
+        if self.num_prepend_toks:  # default is left
+            n = self.num_prepend_toks
+            maps = maps[:, n:, n:, ...]
+            padding_masks = padding_masks[:, n:, ...]
 
         if not padding_masks.any():
             padding_masks = None

@@ -50,7 +50,9 @@ class Baseline(nn.Module):
 
         # 1.Build backbone
         self.backbone, self.backbone_alphabet = choose_backbone(self.backbone_name)
-        self.backbone.lm_head.requires_grad_(False)
+        # the rewritten backbones expose no MLM head; only the vendored ESM ones do
+        if hasattr(self.backbone, "lm_head"):
+            self.backbone.lm_head.requires_grad_(False)
 
         self.backbone_control_info = {"return_contacts": False, "need_head_weights": False, "repr_layers": []}
 
@@ -68,7 +70,7 @@ class Baseline(nn.Module):
 
         # to generate embeddings
         if self.seqwise_predictor_name == "none" and self.elewise_predictor_name == "none" and self.pairwise_predictor_name == "none":
-            self.backbone_control_info["repr_layers"] = [12]
+            self.backbone_control_info["repr_layers"] = [self.backbone.args.layers]
 
         # Initialization of parameters
         # omit backbone initialization
@@ -197,7 +199,8 @@ class Baseline(nn.Module):
                     for sub_key in results[key].keys():
                         if key == "representations" and len(results[key][sub_key][i].shape) == 2:
                             # we should save tensor without padding (reserve bos & eos)
-                            lrange = (0, self.backbone_alphabet.prepend_bos + data["length"][i] + self.backbone_alphabet.append_eos)
+                            lrange = (0, self.backbone_alphabet.num_prepend_toks + data["length"][i]
+                                      + self.backbone_alphabet.num_append_toks)
                             temp_results[key][sub_key] = results[key][sub_key][i][lrange[0]:lrange[1]].detach().cpu()
                 else:
                     temp_results[key] = results[key][i].detach().cpu()

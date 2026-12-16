@@ -126,8 +126,8 @@ class BatchConverter(object):
             (
                 batch_size,
                 max_len
-                + int(self.alphabet.prepend_bos)
-                + int(self.alphabet.append_eos),
+                + self.alphabet.num_prepend_toks
+                + self.alphabet.num_append_toks,
             ),
             dtype=torch.int64,
         )
@@ -138,20 +138,21 @@ class BatchConverter(object):
         for i, (label, seq_str) in enumerate(raw_batch):
             labels.append(label)
             strs.append(seq_str)
-            if self.alphabet.prepend_bos:
-                tokens[i, 0] = self.alphabet.cls_idx
+            begin_offset = 0
+            for prepend_idx in self.alphabet.prepend_toks_idx:
+                tokens[i, begin_offset] = prepend_idx
+                begin_offset += 1
             seq = torch.tensor(
                 #[self.alphabet.get_idx(s) for s in seq_str], dtype=torch.int64
                 [self.alphabet.get_idx(seq_str[i:i + self.k_mer]) for i in range(0, len(seq_str), self.k_mer)], dtype=torch.int64
             )
             tokens[
-            i,
-            int(self.alphabet.prepend_bos): len(seq_str) // self.k_mer
-                                            + int(self.alphabet.prepend_bos),
+                i,
+                begin_offset: len(seq_str) // self.k_mer + begin_offset,
             ] = seq
             if self.alphabet.append_eos:
                 tokens[
-                    i, len(seq_str) // self.k_mer + int(self.alphabet.prepend_bos)
+                    i, len(seq_str) // self.k_mer + begin_offset
                 ] = self.alphabet.eos_idx
 
         return labels, strs, tokens
@@ -172,8 +173,8 @@ class BatchConverter(object):
                 batch_size,
                 max_alignments,
                 max_seqlen
-                + int(self.alphabet.prepend_bos)
-                + int(self.alphabet.append_eos),
+                + self.alphabet.num_prepend_toks
+                + self.alphabet.num_append_toks,
             ),
             dtype=torch.int64,
         )
