@@ -1,2 +1,41 @@
-.idea
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.eggs/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# OS / editor metadata
+.DS_Store
+.idea/
+.vscode/
+
+# Agent / tool working directories
+.claude/
+pycharm-skill/
+chat_log.txt
+*.off
+
+# Local-only working data (not part of the release)
 scripts/
+results/
+
+# Pre-rewrite code, kept locally for cross-checking only. `fm_old/` is the old package
+# and `tutorials-backup/` the notebooks that import it; the current equivalents are the
+# library API and `tutorials/`.
+tutorials-backup/
+fm_old/
+
+# Internal reproduction checks: these exist only to confirm the rewritten library
+# still reproduces the pre-rewrite results. Not part of what is released.
+verification/
+data/verification/
+
+# Downloaded weights and caches
+*.pt.lock
