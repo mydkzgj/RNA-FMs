@@ -280,8 +280,8 @@ class mRNA_Embedding_Assembly_Framework(CombinedBackbone):
         return {"mRNA:r-seq#mrna": {"representations": {0: emb_mrna}}}
 
     def split_mRNA_embedding(self, input_token, embedding, alphabet, repeat=False):
-        with_cls = alphabet.prepend_bos or alphabet.prepend_cls
-        emb_cls = embedding[:, 0:1, :] if with_cls else embedding[:, 0:1, :] * 0
+        n_prepend = alphabet.num_prepend_toks
+        emb_cls = embedding[:, :n_prepend, :] if n_prepend else embedding[:, 0:1, :] * 0
         seq_mask = (
             (input_token != alphabet.cls_idx) &
             (input_token != alphabet.bos_idx) &
@@ -299,8 +299,8 @@ class mRNA_Embedding_Assembly_Framework(CombinedBackbone):
         return emb_cls, emb_seqs
 
     def split_mRNA_mixed_utr_embedding(self, input_token, embedding, alphabet, repeat=False):
-        with_cls = alphabet.prepend_bos or alphabet.prepend_cls
-        emb_utr_cls = embedding[:, 0:1, :] if with_cls else embedding[:, 0:1, :] * 0
+        n_prepend = alphabet.num_prepend_toks
+        emb_utr_cls = embedding[:, :n_prepend, :] if n_prepend else embedding[:, 0:1, :] * 0
         seq_mask = (
             (input_token != alphabet.cls_idx) &
             (input_token != alphabet.bos_idx) &

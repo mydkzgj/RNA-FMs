@@ -79,8 +79,14 @@ class Protein_Contact_Predictor(BaseHead):
             eos_mask = eos_mask.unsqueeze(1) * eos_mask.unsqueeze(2)
             attentions = attentions * eos_mask[:, None, None, :, :]
             attentions = attentions[..., :-1, :-1]
-        if getattr(alphabet, "prepend_bos", False):
-            attentions = attentions[..., 1:, 1:]
+        # Drop every leading special token, however many the alphabet prepends
+        # (<cls> and/or <bos> -- see Alphabet.num_prepend_toks). Checking prepend_bos
+        # alone left the <cls> row/column in and shifted every residue index by one.
+        n_prepend = getattr(alphabet, "num_prepend_toks", None)
+        if n_prepend is None:   # alphabet from an older pickle
+            n_prepend = int(getattr(alphabet, "prepend_cls", False)) + int(getattr(alphabet, "prepend_bos", False))
+        if n_prepend:
+            attentions = attentions[..., n_prepend:, n_prepend:]
 
         bs, layers, heads, seqlen, _ = attentions.size()
         attentions = attentions.view(bs, layers * heads, seqlen, seqlen)

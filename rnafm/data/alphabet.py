@@ -58,6 +58,32 @@ class Alphabet(object):
     def to_dict(self):
         return self.tok_to_idx.copy()
 
+    # ``prepend_cls`` and ``prepend_bos`` are INDEPENDENT flags, not two names for one
+    # thing: an alphabet may prepend neither, either, or both, so a sequence is preceded
+    # by 0, 1 or 2 special tokens (BioLM-Seq used both at one point -- see the commented
+    # ``prepend_bos = True`` in from_architecture). Everything that sizes, offsets or
+    # strips the leading tokens must go through the three properties below; testing one
+    # flag silently mis-sizes every alphabet that happens to use the other.
+    @property
+    def prepend_toks_idx(self) -> List[int]:
+        """Ids of the leading special tokens, in the order they are written."""
+        idx = []
+        if self.prepend_cls:
+            idx.append(self.cls_idx)
+        if self.prepend_bos:
+            idx.append(self.bos_idx)
+        return idx
+
+    @property
+    def num_prepend_toks(self) -> int:
+        """How many special tokens sit in front of the sequence (0, 1 or 2)."""
+        return int(self.prepend_cls) + int(self.prepend_bos)
+
+    @property
+    def num_append_toks(self) -> int:
+        """How many special tokens follow the sequence."""
+        return int(self.append_eos)
+
     def get_batch_converter(self, truncation_seq_length: int = None):
         if self.use_msa:
             return MSABatchConverter(self, truncation_seq_length)
@@ -305,9 +331,8 @@ class BatchConverter(object):
             (
                 batch_size,
                 max_len
-                + int(self.alphabet.prepend_cls)
-                + int(self.alphabet.prepend_bos)
-                + int(self.alphabet.append_eos),
+                + self.alphabet.num_prepend_toks
+                + self.alphabet.num_append_toks,
             ),
             dtype=torch.int64,
         )
@@ -319,11 +344,8 @@ class BatchConverter(object):
             labels.append(label)
             strs.append(seq_str)
             begin_offset = 0
-            if self.alphabet.prepend_cls:
-                tokens[i, begin_offset] = self.alphabet.cls_idx
-                begin_offset += 1
-            if self.alphabet.prepend_bos:
-                tokens[i, begin_offset] = self.alphabet.bos_idx
+            for prepend_idx in self.alphabet.prepend_toks_idx:
+                tokens[i, begin_offset] = prepend_idx
                 begin_offset += 1
             seq = torch.tensor(
                 #[self.alphabet.get_idx(s) for s in seq_str], dtype=torch.int64
@@ -354,7 +376,9 @@ class MSABatchConverter(BatchConverter):
             (
                 batch_size,
                 max_alignments,
-                max_seqlen + int(self.alphabet.prepend_bos) + int(self.alphabet.append_eos),
+                max_seqlen
+                + self.alphabet.num_prepend_toks
+                + self.alphabet.num_append_toks,
             ),
             dtype=torch.int64,
         )

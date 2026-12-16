@@ -389,14 +389,17 @@ class ContactPredictionHead(nn.Module):
     def __init__(
         self,
         in_features: int,
-        prepend_bos: bool,
+        num_prepend_toks: int,
         append_eos: bool,
         bias=True,
         eos_idx: Optional[int] = None,
     ):
         super().__init__()
         self.in_features = in_features
-        self.prepend_bos = prepend_bos
+        # How many leading special tokens to drop (<cls> and/or <bos>) -- a count, not a
+        # bool: the ESM alphabets prepend a <cls> with prepend_bos=False, so the old
+        # ``if self.prepend_bos`` stripped nothing and shifted every residue index by one.
+        self.num_prepend_toks = num_prepend_toks
         self.append_eos = append_eos
         if append_eos and eos_idx is None:
             raise ValueError("Using an alphabet with eos token, but no eos token was passed in.")
@@ -411,9 +414,10 @@ class ContactPredictionHead(nn.Module):
             eos_mask = eos_mask.unsqueeze(1) * eos_mask.unsqueeze(2)
             attentions = attentions * eos_mask[:, None, None, :, :]
             attentions = attentions[..., :-1, :-1]
-        # remove cls token attentions
-        if self.prepend_bos:
-            attentions = attentions[..., 1:, 1:]
+        # remove the leading special tokens' attentions (<cls> and/or <bos>)
+        if self.num_prepend_toks:
+            n = self.num_prepend_toks
+            attentions = attentions[..., n:, n:]
         batch_size, layers, heads, seqlen, _ = attentions.size()
         attentions = attentions.view(batch_size, layers * heads, seqlen, seqlen)
 

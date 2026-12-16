@@ -116,6 +116,7 @@ class ESM2(nn.Module):
         self.cls_idx = alphabet.cls_idx
         self.eos_idx = alphabet.eos_idx
         self.prepend_bos = alphabet.prepend_bos
+        self.num_prepend_toks = alphabet.num_prepend_toks
         self.append_eos = alphabet.append_eos
         self.token_dropout = token_dropout
         # self.kmer_head_dim = kmer_head_dim   # CJY add cnn head processor for a 3-mer processing, suitable for mRNA codon
@@ -152,7 +153,7 @@ class ESM2(nn.Module):
 
         self.contact_head = ContactPredictionHead(
             self.num_layers * self.attention_heads,
-            self.prepend_bos,
+            self.num_prepend_toks,
             self.append_eos,
             eos_idx=self.eos_idx,
         )

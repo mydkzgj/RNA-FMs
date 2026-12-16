@@ -92,6 +92,7 @@ class MSATransformer(nn.Module):
         self.cls_idx = alphabet.cls_idx
         self.eos_idx = alphabet.eos_idx
         self.prepend_bos = alphabet.prepend_bos
+        self.num_prepend_toks = alphabet.num_prepend_toks
         self.append_eos = alphabet.append_eos
 
         self.embed_tokens = nn.Embedding(
@@ -125,7 +126,7 @@ class MSATransformer(nn.Module):
 
         self.contact_head = ContactPredictionHead(
             self.args.layers * self.args.attention_heads,
-            self.prepend_bos,
+            self.num_prepend_toks,
             self.append_eos,
             eos_idx=self.eos_idx,
         )
