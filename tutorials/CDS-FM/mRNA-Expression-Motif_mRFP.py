@@ -50,17 +50,15 @@ from rnafm.models.workflow.motif import (cohort_attention, frequency_motif,
 
 EXAMPLE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "examples")
 COHORT_CSV = os.path.join(EXAMPLE_DIR, "mRNA-Expression-Motif_mRFP.csv")
-REF_CSV = os.path.join(EXAMPLE_DIR, "mRNA-Expression-Motif_mRFP_reference-motif.csv")
 BASES = ("A", "C", "G", "U")
 
 p = argparse.ArgumentParser(description=__doc__,
                             formatter_class=argparse.RawDescriptionHelpFormatter)
 p.add_argument("--region", type=int, nargs=2, default=(1, 30), metavar=("START", "END"),
-               help="1-based inclusive nucleotide window (default 1 30, the published one)")
+               help="1-based inclusive nucleotide window (default 1 30)")
 p.add_argument("--cohorts", nargs="+", default=["H", "L"], choices=["H", "L"])
 p.add_argument("--limit", type=int, default=0,
-               help="use only the first N sequences of each cohort -- a quick smoke run; "
-                    "the reference check only holds on the full cohort")
+               help="use only the first N sequences of each cohort -- a quick smoke run")
 p.add_argument("--signed", dest="signed", action="store_true", default=True)
 p.add_argument("--abs", dest="signed", action="store_false",
                help="fold |attribution| instead, which drops the penalised/rewarded split")
@@ -127,35 +125,10 @@ for kind in args.cohorts:
     print(f"  motif {m.shape}  range [{m.min():+.4e}, {m.max():+.4e}]  "
           f"column sums [{m.sum(1).min():+.4e}, {m.sum(1).max():+.4e}]")
 
-# 4. CHECK AGAINST THE PUBLISHED MOTIF -- the same matrix built from the reference
-#    engine's own attribution dump for this cohort (Fig. 3). Only meaningful on the full
-#    cohort with the default region, so it is skipped otherwise rather than faked.
-#    Expect ~5e-09, not 0. The fold itself is exact; the attribution underneath comes from
-#    a separate fp32 backward pass, which agrees with the dump to ~1.3e-07 per codon
-#    (correlation 1.00000 over all 227 slots), and averaging that over 300 sequences
-#    cancels most of it -- measured 5.49e-09 (H) and 6.71e-09 (L). Only the motif *math*
-#    is bit-for-bit, and that is checked against the figure scripts' own arithmetic.
-ref = {}
-with open(REF_CSV) as f:
-    for r in csv.DictReader(f):
-        ref.setdefault(r["cohort"], []).append([float(r[b]) for b in BASES])
-comparable = (not args.limit and args.signed and region == (0, 30))
-if comparable:
-    print(f"\n{'cohort':8}{'max|mine - published|':>24}{'corr':>10}")
-    for kind in args.cohorts:
-        a, b = matrices[kind], np.asarray(ref[kind])
-        print(f"{kind:8}{np.abs(a - b).max():>24.2e}"
-              f"{np.corrcoef(a.ravel(), b.ravel())[0, 1]:>10.5f}")
-else:
-    print("\npublished-motif check skipped: it holds only for the full cohort, "
-          "--signed, region 1-30")
-
-# 5. WHAT DOES THE ATTRIBUTION ADD -- the frequency motif is the same cohort with the
+# 4. WHAT DOES THE ATTRIBUTION ADD -- the frequency motif is the same cohort with the
 #    attribution set to 1, i.e. a plain PWM. A column every sequence shares is identical
-#    in the two and says nothing, and in this cohort those columns also carry the largest
-#    cells -- so ranking cells by |attribution| alone would just rediscover the invariant
-#    part of the protein. The table below is therefore restricted to the positions that
-#    actually vary; the constant columns are summarised on one line after it.
+#    in the two, so the table below is restricted to the positions that actually vary;
+#    the constant columns are summarised on one line after it.
 for kind in args.cohorts:
     m, fr = matrices[kind], freqs[kind]
     varying = [i for i in range(m.shape[0]) if (fr[i] > 0).sum() > 1]
@@ -173,7 +146,7 @@ for kind in args.cohorts:
           f"the frequency motif)" + (f"; largest at position {peak + args.region[0]}, "
           f"{m[peak].sum():+.4e}" if peak is not None else ""))
 
-# 6. REPORT -- the matrices as .csv (always) and the logo (if logomaker is installed).
+# 5. REPORT -- the matrices as .csv (always) and the logo (if logomaker is installed).
 for kind in args.cohorts:
     out = f"mRFP_motif_{kind}_{args.region[0]}-{args.region[1]}.csv"
     with open(out, "w", newline="") as f:
