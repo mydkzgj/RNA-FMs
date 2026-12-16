@@ -2,7 +2,7 @@
 """HOW TO: predict mRNA degradation (in-cell) with the combined mRNA-FMs backbone.
 
     data   : a full mRNA as 5'UTR / CDS / 3'UTR (from examples/*.csv) -> four token streams
-    model  : build_model("mrna-fm", heads="mRNA-Deg-Cell-Predictor")
+    model  : build_model("mrna-fms", heads="mRNA-Deg-Cell-Predictor")
     output : a real-valued degradation score `r-deg-cell`
     extra  : CTL attribution + attention weight over the full-mRNA positions
 
@@ -35,7 +35,7 @@ def build_streams(alphabet_dict, utr5, cds, utr3):
 
 
 # 1. MODEL -- the combined mRNA-FMs backbone (auto-assembles RNA-FM + CDS-FM) + head.
-model, alphabet = build_model("mrna-fm", heads="mRNA-Deg-Cell-Predictor")
+model, alphabet = build_model("mrna-fms", heads="mRNA-Deg-Cell-Predictor")
 
 # 2. DATA -- 5'UTR / CDS / 3'UTR from the CSV -> the four token streams.
 with open(os.path.join(EXAMPLE_DIR, "mRNA-Degradation-Cell_CombOpt.csv")) as f:

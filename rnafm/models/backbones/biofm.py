@@ -520,6 +520,8 @@ def _apply_biofm_defaults(args):
     args.local_path = getattr(args, "local_path", None)
     args.hub_url = getattr(args, "hub_url", None)
     args.hub_name = getattr(args, "hub_name", None)
+    args.hf_repo = getattr(args, "hf_repo", None)
+    args.hf_filename = getattr(args, "hf_filename", None)
     args.model_args = getattr(args, "model_args", None)
     args.state_dict = getattr(args, "state_dict", None)
 
@@ -538,7 +540,12 @@ def biofm(args):
 @register_backbone_architecture("BioFM", "RNA-FM")
 def rna_fm(args):
     args.model_name = "RNA-FM"
-    args.hub_url = "https://huggingface.co/cuhkaih/rnafm/resolve/main/RNA-FM_pretrained.pth"
+    # One place, one layout, for every released artefact: a file per backbone in
+    # mydkzgj/RNA-FMs with the task heads beside it, same as CDS-FM. The old public
+    # single-file copy (cuhkaih/rnafm, RNA-FM_pretrained.pth) was kept only while the
+    # two were cross-checked; they are bit-identical (206 tensors, max|diff| 0.0).
+    args.hf_repo = "mydkzgj/RNA-FMs"
+    args.hf_filename = "backbones/RNA-FM.pt"
     args.core_model = "ESM-1b"
     args.arch = "roberta_large"
     args.alphabet_arch = "ESM-1b"
@@ -554,24 +561,6 @@ def rna_fm(args):
     args.token_dropout = False
     args.embedding_dim_scale = 1
     args.attention_dim_scale = 1
-
-
-@register_backbone_architecture("BioFM", "RNA-FM-UTR")
-def rna_fm_utr(args):
-    rna_fm(args)
-    args.model_name = "rna-fm-utr"
-    args.hub_url = None
-    args.core_model = "ESM-2"
-
-
-@register_backbone_architecture("BioFM", "RNA-FM-2")
-def rna_fm_2(args):
-    rna_fm(args)
-    args.model_name = "RNA-FM-2"
-    args.hub_url = None
-    args.core_model = "ESM-2"
-    args.layers = 24
-    args.num_layers = 24
 
 
 @register_backbone_architecture("BioFM", "CDS-FM-t24")

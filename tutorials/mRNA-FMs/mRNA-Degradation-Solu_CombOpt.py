@@ -4,7 +4,7 @@
 Same shape as mRNA-Degradation-Cell (5'UTR / CDS / 3'UTR -> four token streams), just a
 different head / target.
 
-    model  : build_model("mrna-fm", heads="mRNA-Deg-Solu-Predictor")
+    model  : build_model("mrna-fms", heads="mRNA-Deg-Solu-Predictor")
     output : a real-valued degradation score `r-deg-solu`
 
 Self-contained: needs only the installed `rnafm` + the example `.csv`.
@@ -32,7 +32,7 @@ def build_streams(alphabet_dict, utr5, cds, utr3):
     }
 
 
-model, alphabet = build_model("mrna-fm", heads="mRNA-Deg-Solu-Predictor")
+model, alphabet = build_model("mrna-fms", heads="mRNA-Deg-Solu-Predictor")
 
 with open(os.path.join(EXAMPLE_DIR, "mRNA-Degradation-Solu_CombOpt.csv")) as f:
     row = next(csv.DictReader(f))

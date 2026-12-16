@@ -4,7 +4,7 @@
 Same shape as the degradation demos (5'UTR / CDS / 3'UTR -> four token streams), just a
 different head / target.
 
-    model  : build_model("mrna-fm", heads="mRNA-RBL-Cell-Predictor")
+    model  : build_model("mrna-fms", heads="mRNA-RBL-Cell-Predictor")
     output : a real-valued ribosome-load score `r-rbl-cell`
 
 Self-contained: needs only the installed `rnafm` + the example `.csv`.
@@ -32,7 +32,7 @@ def build_streams(alphabet_dict, utr5, cds, utr3):
     }
 
 
-model, alphabet = build_model("mrna-fm", heads="mRNA-RBL-Cell-Predictor")
+model, alphabet = build_model("mrna-fms", heads="mRNA-RBL-Cell-Predictor")
 
 with open(os.path.join(EXAMPLE_DIR, "mRNA-RibosomeLoad-Cell_CombOpt.csv")) as f:
     row = next(csv.DictReader(f))

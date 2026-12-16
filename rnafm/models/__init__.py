@@ -15,8 +15,18 @@ def register_model(name):
     return deco
 
 
+# The order the models are introduced everywhere else: the three sequence models in the
+# order they build on each other -- nucleotide, codon, then the assembled transcript --
+# and the protein ESM backbones last, since they are here only as CDS-FM's reference
+# point. Alphabetically, "cds-fm" came first and the ESMs sorted into the middle, which
+# reads as though they ranked alongside the RNA models. A name missing from this list
+# still lists, after the rest, alphabetically.
+_DISPLAY_ORDER = ("rna-fm", "cds-fm", "mrna-fms", "esm-1b", "esm-2", "esm-2-3b")
+
+
 def list_models():
-    return sorted(MODEL_REGISTRY)
+    rank = {name: i for i, name in enumerate(_DISPLAY_ORDER)}
+    return sorted(MODEL_REGISTRY, key=lambda n: (rank.get(n, len(rank)), n))
 
 
 def build_model(name, heads=None, token=None):
@@ -70,8 +80,13 @@ def _rna_fm():
     )
 
 
-@register_model("mrna-fm")
-def _mrna_fm():
+# "mrna-fms" matches what the model is called everywhere else (the backbone arch is
+# "mRNA-FMs"). The singular "mrna-fm" is deliberately NOT an alias for it: that name
+# used to mean the 12-layer codon model, so a script written against it wants something
+# closer to CDS-FM than to this three-part assembly, and resolving it here would hand
+# back the wrong model without a word. Unregistered, it raises instead.
+@register_model("mrna-fms")
+def _mrna_fms():
     return dict(
         backbone="mRNA-FMs", backbone_file=None,   # combined backbone auto-assembles sub-backbones
         heads={
