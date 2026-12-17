@@ -93,7 +93,7 @@ These tools work alongside RNA-FM to **predict RNA structures from sequence, des
 
 | Model             | Task                                  | Description                                                                                                                                                                 | Code                                              | Paper                                                                                     |
 |-------------------|---------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------|-------------------------------------------------------------------------------------------|
-| **RNA-FM**        | **Foundation Model** (Representation) | Pretrained transformers for ncRNA (RNA-FM) and coding sequences (CDS-FM), assembled into full-length transcripts by mRNA-FMs; extract embeddings, predict base-pairing, and carry the CTL task heads | [GitHub](https://github.com/ml4bio/RNA-FM)        | [Nature Methods](https://arxiv.org/abs/2204.00300)                                        |
+| **RNA-FM**        | **Foundation Model** (Representation) | Pretrained transformers for ncRNA (RNA-FM) and coding sequences (CDS-FM), assembled into full-length transcripts by mRNA-FMs; extract embeddings, predict base-pairing, and carry the CTL task heads | [GitHub](https://github.com/mydkzgj/RNA-FMs)        | [Nature Methods](https://arxiv.org/abs/2204.00300)                                        |
 | **RhoFold**       | 3D Structure Prediction               | RNA-FM-powered model for sequence-to-structure prediction (3D coordinates + secondary structure)                                                                            | [GitHub](https://github.com/ml4bio/RhoFold)       | [Nature Methods](https://www.nature.com/articles/s41592-024-02487-0)                      |
 | **RiboDiffusion** | Inverse Folding                       | Generative diffusion model for structure-to-sequence RNA design                                                                                                             | [GitHub](https://github.com/ml4bio/RiboDiffusion) | [ISMB'2024](https://academic.oup.com/bioinformatics/article/40/Supplement_1/i347/7700903) |
 | **RhoDesign**     | Inverse Folding                       | Geometric deep learning model (GVP+Transformer) for structure-to-sequence design                                                                                            | [GitHub](https://github.com/ml4bio/RhoDesign)     | [Nature Computational Science](https://www.nature.com/articles/s43588-024-00720-6)        |
@@ -120,7 +120,7 @@ These tools work alongside RNA-FM to **predict RNA structures from sequence, des
 
     [//]: # (    RNA-FM is pre-trained in a self-supervised fashion on 23.7 million non-coding RNA sequences drawn from the RNAcentral100 collection. During pre-training, 15% of nucleotides are randomly masked and recovered with the BERT masked-language-model objective. The network adopts a BERT-base encoder &#40;12 layers, 640-d hidden size, 20 attention heads, 1024-nt maximum length&#41; and was optimised for about one month on 8 × A100-80 GB GPUs.)
     
-    [![RNA-FM Overview](./docs/pics/overview.png)](https://github.com/ml4bio/RNA-FM)
+    [![RNA-FM Overview](./docs/pics/overview.png)](https://github.com/mydkzgj/RNA-FMs)
   
     - **RNA-FM** for Secondary Structure Prediction:
       - Outperforms classic physics-based and machine learning methods (e.g., LinearFold, SPOT-RNA, UFold) by up to **20–30%** in F1-score on challenging datasets.
@@ -272,8 +272,8 @@ Below, we outline the environment setup for **RNA-FM** and its extended pipeline
 1. **Clone the repository and create the Conda environment**:
 
 ```bash
-git clone https://github.com/ml4bio/RNA-FM.git
-cd RNA-FM
+git clone https://github.com/mydkzgj/RNA-FMs.git
+cd RNA-FMs
 conda env create -f environment.yml
 ```
 
@@ -358,7 +358,7 @@ The Python package in this repository is `rnafm`. Install it, or run straight fr
 checkout — both work:
 
 ```bash
-git clone https://github.com/ml4bio/RNA-FM.git && cd RNA-FM
+git clone https://github.com/mydkzgj/RNA-FMs.git && cd RNA-FMs
 conda env create -f environment.yml && conda activate RNA-FM
 
 pip install .                     # installs the `rnafm` package
@@ -831,5 +831,5 @@ We thank the authors of these works for providing excellent foundations for RNA-
 ---
 
 **Thank you for using RNA-FM!**  
-For issues or questions, open a GitHub [Issue](https://github.com/ml4bio/RNA-FM/issues) or consult the [documentation](https://ml4bio.github.io/RNA-FM/). We welcome contributions and collaboration from the community.
+For issues or questions, open a GitHub [Issue](https://github.com/mydkzgj/RNA-FMs/issues) or consult the [documentation](https://ml4bio.github.io/RNA-FM/). We welcome contributions and collaboration from the community.
 
